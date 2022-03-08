@@ -59,9 +59,9 @@ $(LINTING_GOALS): .dapper $(LINTING_DAPPER)
 prune-images:
 	docker images | grep -E '(admiral|cloud-prepare|coastguard|lighthouse|nettest|shipyard|submariner|<none>)' | while read image tag hash _; do \
 	    if [ "$$tag" != "<none>" ]; then \
-	        docker rmi $$image:$$tag; \
+	        docker rmi -f $$image:$$tag; \
 	    else \
-	        docker rmi $$hash; \
+	        docker rmi -f $$hash; \
 	    fi \
 	done
 
