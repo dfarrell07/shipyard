@@ -150,7 +150,7 @@ deploy-latest:
 	$(MAKE) -o images -o preload-images deploy SUBCTL=~/.local/bin/subctl DEV_VERSION=latest CUTTING_EDGE=latest VERSION=latest DEPLOY_ARGS="$(DEPLOY_ARGS) --image_tag=subctl" using=$(using)
 
 ##### LINTING TARGETS #####
-.PHONY: gitlint golangci-lint markdownlint packagedoc-lint shellcheck yamllint
+.PHONY: gitlint golangci-lint markdownlint packagedoc-lint paren-lint2 paren-lint shellcheck yamllint
 
 # [gitlint] validates the commits are valid
 gitlint:
@@ -190,6 +190,20 @@ packagedoc-lint:
 		fi; \
 	done 2>/dev/null; \
 	exit $$result
+
+# [paren-lint2] uses gofmt to validate there are no unnecessary parentheses
+paren-lint2:
+	gofmt -r '(a) -> a' -l $(find pkg -name '*.go')
+
+# [paren-lint] uses gofmt to validate there are no unnecessary parentheses
+paren-lint:
+ifneq (,$(shell find . -name '*.go'))
+	if test -z $(gofmt -r "(a) -> a" -l $(find pkg -name "*.go")); then \
+		echo "Gofmt found unnecessary parentheses:"; \
+		gofmt -r '(a) -> a' -d $(find pkg -name '*.go'); \
+		exit 1; \
+	fi
+endif
 
 # [shellcheck] validates your shell files
 shellcheck:
