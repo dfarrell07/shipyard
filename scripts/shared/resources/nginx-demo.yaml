@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: nginx-demo
-          image: quay.io/testing-farm/nginx:latest
+          image: quay.io/multiarch-k8s-e2e/agnhost:latest
           ports:
             - containerPort: 80
 ---
