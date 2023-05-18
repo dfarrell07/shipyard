@@ -204,6 +204,7 @@ e2e:
 scale: PARALLEL = false
 scale: deploy
 
+# [upgrade-e2e] deploys the latest release, then the latest build, then runs end-to-end tests
 upgrade-e2e: deploy-latest deploy e2e
 
 # [deploy-latest] deploys the latest release
