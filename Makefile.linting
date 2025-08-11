@@ -59,6 +59,10 @@ else
 	@echo 'There are no shell scripts to check; if this is incorrect, specify them in SHELLCHECK_ARGS.'
 endif
 
+# [shfmt] validates shell file formatting
+shfmt:
+	shfmt -w .
+
 # [yamllint] validates YAML files in the project
 yamllint:
 	yamllint --strict .
