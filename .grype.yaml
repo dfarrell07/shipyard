@@ -23,3 +23,7 @@ ignore:
   - vulnerability: GHSA-m4gq-fm9h-8q75
     package:
       name: github.com/docker/buildx
+
+exclude:
+  # Exclude git-ignored ovn-kubernetes directory
+  - "./ovn-kubernetes/**"
