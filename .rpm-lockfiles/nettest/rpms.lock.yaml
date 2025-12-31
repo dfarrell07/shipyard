@@ -7,7 +7,7 @@ arches:
   - url: https://cdn.redhat.com/content/dist/rhel9/9/aarch64/appstream/os/Packages/b/bind-libs-9.16.23-34.el9_7.1.aarch64.rpm
     repoid: rhel-9-for-aarch64-appstream-rpms
     size: 1252147
-    checksum: sha256:911e2e51ccb0ba25a2adf07de7bfb0031edd0c127a5b44e39ae89743b9a3f187
+    checksum: sha256:CORRUPTED_CHECKSUM_TO_TEST
     name: bind-libs
     evr: 32:9.16.23-34.el9_7.1
     sourcerpm: bind-9.16.23-34.el9_7.1.src.rpm
