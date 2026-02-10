@@ -443,7 +443,7 @@ if [[ -n "$BOT_PRS" ]]; then
   echo "  - Other automated updates from Konflux"
   echo ""
   echo "RECOMMENDED APPROACH:"
-  echo "  1. Review the bot $PR_TEXT to see what updates $VERB_BE proposed"
+  echo "  1. Review the bot $PR_TEXT to see what updates are proposed"
   echo "  2. Merge the bot $PR_TEXT ($PRONOUN typically safe and well-tested)"
   echo "  3. Re-run this skill to verify violations are resolved"
   echo ""
