@@ -333,10 +333,12 @@ fi
 
 echo "Using EC log: $LOG_FILE"
 
-# Verify log matches snapshot
-if ! grep -q "$APP" "$LOG_FILE" 2>/dev/null; then
-  echo "WARNING: Log may not match snapshot (application name not found)"
-  echo "Continuing anyway..."
+# Verify log matches snapshot (only if we have APP name)
+if [[ -n "$APP" ]]; then
+  if ! grep -q "$APP" "$LOG_FILE" 2>/dev/null; then
+    echo "WARNING: Log may not match snapshot (application name not found)"
+    echo "Continuing anyway..."
+  fi
 fi
 
 # Extract report section (between "Success:" and "DEBUG OUTPUT")
@@ -427,22 +429,26 @@ if [[ -n "$BOT_PRS" ]]; then
   BOT_PR_COUNT=$(echo "$BOT_PRS" | wc -l)
   if [[ $BOT_PR_COUNT -eq 1 ]]; then
     PR_TEXT="PR"
+    VERB_BE="is"
+    PRONOUN="it's"
   else
     PR_TEXT="PRs"
+    VERB_BE="are"
+    PRONOUN="they're"
   fi
 
-  echo "IMPORTANT: The bot $PR_TEXT above likely contains:"
+  echo "IMPORTANT: The bot $PR_TEXT above will likely have:"
   echo "  - Task SHA updates to fix these violations"
   echo "  - Version migrations (e.g., 0.2 -> 0.3 with breaking changes)"
   echo "  - Other automated updates from Konflux"
   echo ""
   echo "RECOMMENDED APPROACH:"
-  echo "  1. Review the bot $PR_TEXT to see what updates are proposed"
-  echo "  2. Merge the bot $PR_TEXT (they're typically safe and well-tested)"
+  echo "  1. Review the bot $PR_TEXT to see what updates $VERB_BE proposed"
+  echo "  2. Merge the bot $PR_TEXT ($PRONOUN typically safe and well-tested)"
   echo "  3. Re-run this skill to verify violations are resolved"
   echo ""
   echo "Creating your own fix is only needed if:"
-  echo "  - Bot $PR_TEXT are stale or incomplete"
+  echo "  - Bot $PR_TEXT $VERB_BE stale or incomplete"
   echo "  - You need custom changes beyond what the bot proposes"
   echo ""
   read -p "Do you want to merge the bot $PR_TEXT instead? [Y/n] " -n 1 -r
