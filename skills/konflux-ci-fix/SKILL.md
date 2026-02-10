@@ -272,14 +272,14 @@ echo ""
 Prompt user to download EC logs and analyze violations.
 
 ```bash
-# Load variables from Step 1
+# Load variables from previous steps
 BASE_BRANCH=$(cat /tmp/konflux-base-branch.txt 2>/dev/null)
+SNAPSHOT=$(cat /tmp/konflux-snapshot-name.txt 2>/dev/null)
 
 echo "=== Enterprise Contract Log Analysis ==="
 echo ""
 
-# Find most recent EC log file
-SNAPSHOT=$(cat /tmp/konflux-snapshot-name.txt)
+# Get application name from snapshot
 APP=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant -o jsonpath='{.spec.application}' 2>/dev/null)
 
 # Check if EC log already exists
@@ -523,6 +523,10 @@ echo ""
 Check current task versions against latest, update versions, and run pipeline patcher for SHA updates.
 
 ```bash
+# Pipeline patcher constants (for SHA verification later)
+PATCHER_SHA="b001763bb1cd0286a894cfb570fe12dd7f4504bd"
+EXPECTED_SHA256="080ad5d7cf7d0cee732a774b7e4dda0e2ccf26b58e08a8516a3b812bc73beb53"
+
 echo "=== Analyzing Task Versions ==="
 echo ""
 
@@ -596,10 +600,6 @@ fi
 # Run pipeline patcher to update SHAs
 echo "=== Updating Task SHAs ==="
 echo ""
-
-PATCHER_SHA="b001763bb1cd0286a894cfb570fe12dd7f4504bd"
-EXPECTED_SHA256="080ad5d7cf7d0cee732a774b7e4dda0e2ccf26b58e08a8516a3b812bc73beb53"
-
 echo "Downloading pipeline patcher..."
 SCRIPT=$(curl -sL "https://raw.githubusercontent.com/simonbaird/konflux-pipeline-patcher/${PATCHER_SHA}/pipeline-patcher" 2>/dev/null)
 
