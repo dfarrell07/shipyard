@@ -287,7 +287,7 @@ LOG_FILE=$(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null | head -1)
 
 if [[ -n "$LOG_FILE" ]]; then
   # Check if log matches the snapshot we're analyzing
-  if grep -q "$APP" "$LOG_FILE" 2>/dev/null; then
+  if [[ -n "$APP" ]] && grep -q "$APP" "$LOG_FILE" 2>/dev/null; then
     echo "Found existing EC log: $LOG_FILE"
     echo "Log appears to match snapshot (contains $APP)"
     echo ""
@@ -297,9 +297,16 @@ if [[ -n "$LOG_FILE" ]]; then
       LOG_FILE=""
     fi
   else
-    echo "Found EC log but it doesn't match snapshot"
-    echo "Log: $LOG_FILE"
-    echo "Expected application: $APP"
+    # If APP is empty or log doesn't match, prompt for download
+    if [[ -n "$APP" ]]; then
+      echo "Found EC log but it doesn't match snapshot"
+      echo "Log: $LOG_FILE"
+      echo "Expected application: $APP"
+    else
+      echo "Found EC log but cannot verify it matches snapshot"
+      echo "Log: $LOG_FILE"
+      echo "(Could not determine application name from snapshot)"
+    fi
     LOG_FILE=""
   fi
 fi
