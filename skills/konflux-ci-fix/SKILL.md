@@ -277,27 +277,53 @@ BASE_BRANCH=$(cat /tmp/konflux-base-branch.txt 2>/dev/null)
 
 echo "=== Enterprise Contract Log Analysis ==="
 echo ""
-echo "EC logs are too large to fetch via 'oc logs'. You must download them manually."
-echo ""
-echo "To download:"
-echo "  1. Open test logs URL (shown above)"
-echo "  2. Find 'enterprise-contract' task"
-echo "  3. Click download icon"
-echo "  4. Save to ~/Downloads/"
-echo ""
-read -p "Press Enter after downloading the EC log..."
-echo ""
 
 # Find most recent EC log file
 SNAPSHOT=$(cat /tmp/konflux-snapshot-name.txt)
 APP=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant -o jsonpath='{.spec.application}' 2>/dev/null)
 
-# Verify log exists
+# Check if EC log already exists
 LOG_FILE=$(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null | head -1)
+
+if [[ -n "$LOG_FILE" ]]; then
+  # Check if log matches the snapshot we're analyzing
+  if grep -q "$APP" "$LOG_FILE" 2>/dev/null; then
+    echo "Found existing EC log: $LOG_FILE"
+    echo "Log appears to match snapshot (contains $APP)"
+    echo ""
+    read -p "Use this log? [Y/n] " -n 1 -r
+    echo
+    if [[ $REPLY =~ ^[Nn]$ ]]; then
+      LOG_FILE=""
+    fi
+  else
+    echo "Found EC log but it doesn't match snapshot"
+    echo "Log: $LOG_FILE"
+    echo "Expected application: $APP"
+    LOG_FILE=""
+  fi
+fi
+
+# If no suitable log, prompt for download
 if [[ -z "$LOG_FILE" ]]; then
-  echo "ERROR: No EC log file found in ~/Downloads/"
-  echo "Expected filename pattern: submariner-enterprise-*.log"
-  exit 1
+  echo "EC logs are too large to fetch via 'oc logs'. You must download them manually."
+  echo ""
+  echo "To download:"
+  echo "  1. Open test logs URL (shown above)"
+  echo "  2. Find 'enterprise-contract' task"
+  echo "  3. Click download icon"
+  echo "  4. Save to ~/Downloads/"
+  echo ""
+  read -p "Press Enter after downloading the EC log..."
+  echo ""
+
+  # Find log file after download
+  LOG_FILE=$(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null | head -1)
+  if [[ -z "$LOG_FILE" ]]; then
+    echo "ERROR: No EC log file found in ~/Downloads/"
+    echo "Expected filename pattern: submariner-enterprise-*.log"
+    exit 1
+  fi
 fi
 
 echo "Using EC log: $LOG_FILE"
@@ -400,22 +426,35 @@ if [[ -n "$BOT_PRS" ]]; then
     PR_TEXT="PRs"
   fi
 
-  echo "The bot $PR_TEXT above may have already updated the task SHAs causing these violations."
-  echo "You can:"
-  echo "  1. Review the bot $PR_TEXT to see if it fixes your specific violations"
-  echo "  2. Merge the bot $PR_TEXT and re-run diagnosis to confirm"
-  echo "  3. Or continue with this skill to create your own fix"
+  echo "IMPORTANT: The bot $PR_TEXT above likely contains:"
+  echo "  - Task SHA updates to fix these violations"
+  echo "  - Version migrations (e.g., 0.2 -> 0.3 with breaking changes)"
+  echo "  - Other automated updates from Konflux"
   echo ""
-  read -p "Continue creating your own fix? [y/N] " -n 1 -r
+  echo "RECOMMENDED APPROACH:"
+  echo "  1. Review the bot $PR_TEXT to see what updates are proposed"
+  echo "  2. Merge the bot $PR_TEXT (they're typically safe and well-tested)"
+  echo "  3. Re-run this skill to verify violations are resolved"
+  echo ""
+  echo "Creating your own fix is only needed if:"
+  echo "  - Bot $PR_TEXT are stale or incomplete"
+  echo "  - You need custom changes beyond what the bot proposes"
+  echo ""
+  read -p "Do you want to merge the bot $PR_TEXT instead? [Y/n] " -n 1 -r
   echo
-  if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+  if [[ ! $REPLY =~ ^[Nn]$ ]]; then
     echo ""
-    echo "Exiting to let you review the bot $PR_TEXT first."
-    echo "After reviewing/merging, re-run this skill to verify the fix."
+    echo "Exiting so you can review and merge the bot $PR_TEXT."
+    echo ""
+    echo "To merge:"
+    echo "  gh pr merge <number> --auto --squash"
+    echo ""
+    echo "After merging, re-run this skill to verify the fix."
     exit 0
   fi
   echo ""
-  echo "Continuing with fix creation..."
+  echo "Continuing with creating your own fix..."
+  echo "NOTE: This will create a PR that may conflict with the bot $PR_TEXT."
   echo ""
 fi
 ```
