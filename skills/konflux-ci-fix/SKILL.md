@@ -286,33 +286,32 @@ APP=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant -o jsonpath='{.spec.appli
 LOG_FILE=$(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null | head -1)
 LOG_VERIFIED=false
 
-# If no existing log, skip to download
+# Check existing log and decide whether to use it or download new one
 if [[ -z "$LOG_FILE" ]]; then
   echo "No existing EC log found in ~/Downloads/"
-  # Will prompt for download below
-# If APP name unavailable, cannot verify existing log
 elif [[ -z "$APP" ]]; then
+  # Cannot verify without application name
   echo "Found EC log but cannot verify it matches snapshot"
   echo "Log: $LOG_FILE"
   echo "(Could not determine application name from snapshot)"
-  LOG_FILE=""  # Force download
-# If log doesn't contain APP name, doesn't match
+  LOG_FILE=""
 elif ! grep -q "$APP" "$LOG_FILE" 2>/dev/null; then
+  # Log exists but doesn't contain the application name
   echo "Found EC log but it doesn't match snapshot"
   echo "Log: $LOG_FILE"
   echo "Expected application: $APP"
-  LOG_FILE=""  # Force download
-# Log exists and matches - offer to use it
+  LOG_FILE=""
 else
+  # Log exists and matches - offer to use it
   echo "Found existing EC log: $LOG_FILE"
   echo "Log appears to match snapshot (contains $APP)"
   echo ""
   read -p "Use this log? [Y/n] " -n 1 -r
   echo
   if [[ $REPLY =~ ^[Nn]$ ]]; then
-    LOG_FILE=""  # User declined
+    LOG_FILE=""
   else
-    LOG_VERIFIED=true  # Track that we verified this log
+    LOG_VERIFIED=true
   fi
 fi
 
