@@ -688,19 +688,28 @@ echo ""
 
 # Extract variables
 CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
-COMMIT_COUNT=$(git log "origin/${BASE_BRANCH}"..HEAD --oneline 2>/dev/null | wc -l)
+
+# Count commits (guard against empty BASE_BRANCH)
+if [[ -n "$BASE_BRANCH" ]]; then
+  COMMIT_COUNT=$(git log "origin/${BASE_BRANCH}"..HEAD --oneline 2>/dev/null | wc -l)
+else
+  COMMIT_COUNT=0
+fi
+
 FORK_REMOTE=$(git remote -v | awk '!/submariner-io/ && /\(push\)/ { print $1; exit }')
+# Extract GitHub username from fork URL (handles both SSH and HTTPS formats)
 FORK_USER=$(git remote get-url "${FORK_REMOTE}" 2>/dev/null | sed -E 's#.*github.com[:/]+([^/]+)/.*#\1#')
 
 if [[ -z "$FORK_REMOTE" ]] || [[ -z "$FORK_USER" ]]; then
+  REPO_NAME=$(basename "$(pwd)")
   echo "WARNING: Could not detect fork remote. You may need to add your fork as a remote."
-  echo "Example: git remote add fork git@github.com:YOUR_USERNAME/$(basename $(pwd)).git"
+  echo "Example: git remote add fork git@github.com:YOUR_USERNAME/${REPO_NAME}.git"
   echo ""
   FORK_REMOTE="<YOUR_FORK_REMOTE>"
   FORK_USER="<YOUR_GITHUB_USERNAME>"
 fi
 
-# Generate PR body
+# Generate PR body (use first line of commit message for single commit)
 if [[ "$COMMIT_COUNT" -eq 1 ]]; then
   PR_BODY=$(git log -1 --format=%B | head -1)
 else
