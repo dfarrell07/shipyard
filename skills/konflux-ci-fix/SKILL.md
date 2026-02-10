@@ -284,30 +284,35 @@ APP=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant -o jsonpath='{.spec.appli
 
 # Check if EC log already exists
 LOG_FILE=$(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null | head -1)
+LOG_VERIFIED=false
 
-if [[ -n "$LOG_FILE" ]]; then
-  # Check if log matches the snapshot we're analyzing
-  if [[ -n "$APP" ]] && grep -q "$APP" "$LOG_FILE" 2>/dev/null; then
-    echo "Found existing EC log: $LOG_FILE"
-    echo "Log appears to match snapshot (contains $APP)"
-    echo ""
-    read -p "Use this log? [Y/n] " -n 1 -r
-    echo
-    if [[ $REPLY =~ ^[Nn]$ ]]; then
-      LOG_FILE=""
-    fi
+# If no existing log, skip to download
+if [[ -z "$LOG_FILE" ]]; then
+  echo "No existing EC log found in ~/Downloads/"
+  # Will prompt for download below
+# If APP name unavailable, cannot verify existing log
+elif [[ -z "$APP" ]]; then
+  echo "Found EC log but cannot verify it matches snapshot"
+  echo "Log: $LOG_FILE"
+  echo "(Could not determine application name from snapshot)"
+  LOG_FILE=""  # Force download
+# If log doesn't contain APP name, doesn't match
+elif ! grep -q "$APP" "$LOG_FILE" 2>/dev/null; then
+  echo "Found EC log but it doesn't match snapshot"
+  echo "Log: $LOG_FILE"
+  echo "Expected application: $APP"
+  LOG_FILE=""  # Force download
+# Log exists and matches - offer to use it
+else
+  echo "Found existing EC log: $LOG_FILE"
+  echo "Log appears to match snapshot (contains $APP)"
+  echo ""
+  read -p "Use this log? [Y/n] " -n 1 -r
+  echo
+  if [[ $REPLY =~ ^[Nn]$ ]]; then
+    LOG_FILE=""  # User declined
   else
-    # If APP is empty or log doesn't match, prompt for download
-    if [[ -n "$APP" ]]; then
-      echo "Found EC log but it doesn't match snapshot"
-      echo "Log: $LOG_FILE"
-      echo "Expected application: $APP"
-    else
-      echo "Found EC log but cannot verify it matches snapshot"
-      echo "Log: $LOG_FILE"
-      echo "(Could not determine application name from snapshot)"
-    fi
-    LOG_FILE=""
+    LOG_VERIFIED=true  # Track that we verified this log
   fi
 fi
 
@@ -333,8 +338,8 @@ fi
 
 echo "Using EC log: $LOG_FILE"
 
-# Verify log matches snapshot (only if we have APP name)
-if [[ -n "$APP" ]]; then
+# Verify downloaded log matches snapshot (skip if already verified above)
+if [[ -n "$APP" ]] && [[ "$LOG_VERIFIED" != "true" ]]; then
   if ! grep -q "$APP" "$LOG_FILE" 2>/dev/null; then
     echo "WARNING: Log may not match snapshot (application name not found)"
     echo "Continuing anyway..."
