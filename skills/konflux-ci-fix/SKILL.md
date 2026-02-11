@@ -99,19 +99,41 @@ for arg in "$ARG1" "$ARG2"; do
   arg="${arg/#\~/$HOME}"
 
   # Check if it's a PR number (PR-1234 or pr-1234)
-  if [[ "$arg" =~ ^[Pp][Rr]-([0-9]+)$ ]]; then
-    [[ -n "$TARGET" ]] && { echo "ERROR: Multiple targets specified"; exit 1; }
-    PR_NUMBER="${BASH_REMATCH[1]}"
-    TARGET="PR-${PR_NUMBER}"
-  # Check if it's a path (repo)
-  elif [[ "$arg" =~ ^/ ]] || [[ "$arg" =~ ^\./ ]] || [[ "$arg" =~ ^\.\./ ]] || [[ -d "$arg" ]]; then
-    [[ -n "$REPO" ]] && { echo "ERROR: Multiple repositories specified"; exit 1; }
-    REPO="$arg"
-  # Otherwise it's a branch
-  else
-    [[ -n "$TARGET" ]] && { echo "ERROR: Multiple targets specified"; exit 1; }
-    TARGET="$arg"
-  fi
+  case "$arg" in
+    [Pp][Rr]-[0-9]*)
+      if [[ -n "$TARGET" ]]; then
+        echo "ERROR: Multiple targets specified"
+        exit 1
+      fi
+      PR_NUMBER="${arg#[Pp][Rr]-}"
+      TARGET="PR-${PR_NUMBER}"
+      ;;
+    /*|./*|../*)
+      # Starts with /, ./, or ../ - it's a path
+      if [[ -n "$REPO" ]]; then
+        echo "ERROR: Multiple repositories specified"
+        exit 1
+      fi
+      REPO="$arg"
+      ;;
+    *)
+      # Check if it's an existing directory (repo)
+      if [[ -d "$arg" ]]; then
+        if [[ -n "$REPO" ]]; then
+          echo "ERROR: Multiple repositories specified"
+          exit 1
+        fi
+        REPO="$arg"
+      else
+        # Otherwise it's a branch
+        if [[ -n "$TARGET" ]]; then
+          echo "ERROR: Multiple targets specified"
+          exit 1
+        fi
+        TARGET="$arg"
+      fi
+      ;;
+  esac
 done
 
 # Apply defaults
