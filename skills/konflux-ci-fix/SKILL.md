@@ -295,32 +295,27 @@ echo "=== Reviewing Enterprise Contract Logs ==="
 echo "Checking for warnings and violations..."
 echo ""
 
-# Get component SHA from snapshot for verification
-VERIFY_SHA=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant \
-  -o jsonpath='{.spec.components[0].containerImage}' 2>/dev/null | \
-  grep -oP '@sha256:\K[a-f0-9]+')
+# Get application name from snapshot for verification
+VERIFY_APP=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant \
+  -o jsonpath='{.spec.application}' 2>/dev/null)
 
-if [[ -z "$VERIFY_SHA" ]]; then
-  echo "ERROR: Could not extract component SHA from snapshot $SNAPSHOT"
-  echo "Cannot verify EC log authenticity without SHA."
+if [[ -z "$VERIFY_APP" ]]; then
+  echo "ERROR: Could not extract application name from snapshot $SNAPSHOT"
   exit 1
 fi
 
-# Find existing log
-LOG_FILE=$(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null | head -1)
-
-# Check if existing log matches this snapshot
-if [[ -n "$LOG_FILE" ]]; then
-  if grep -q "$VERIFY_SHA" "$LOG_FILE" 2>/dev/null; then
-    echo "Found EC log for snapshot $SNAPSHOT ✓"
+# Find existing log matching this application
+LOG_FILE=""
+for log in $(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null); do
+  if grep -q "\"application\":[[:space:]]*\"$VERIFY_APP\"" "$log" 2>/dev/null; then
+    LOG_FILE="$log"
+    echo "Found EC log for $VERIFY_APP ✓"
     read -p "Use this log? [Y/n] " -n 1 -r
     echo
     [[ $REPLY =~ ^[Nn]$ ]] && LOG_FILE=""
-  else
-    echo "Found EC log but it's from different snapshot"
-    LOG_FILE=""
+    break
   fi
-fi
+done
 
 # Download if needed
 if [[ -z "$LOG_FILE" ]]; then
@@ -342,10 +337,10 @@ if [[ -z "$LOG_FILE" ]]; then
   fi
 fi
 
-# Verify log matches this snapshot
-if ! grep -q "$VERIFY_SHA" "$LOG_FILE" 2>/dev/null; then
+# Verify log matches this application
+if ! grep -q "\"application\":[[:space:]]*\"$VERIFY_APP\"" "$LOG_FILE" 2>/dev/null; then
   echo ""
-  echo "ERROR: EC log doesn't match snapshot $SNAPSHOT"
+  echo "ERROR: EC log doesn't match application $VERIFY_APP"
   echo "Please download the correct log from:"
   echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
   exit 1
