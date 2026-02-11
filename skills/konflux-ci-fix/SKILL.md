@@ -320,16 +320,15 @@ fi
 
 # Download if needed
 if [[ -z "$LOG_FILE" ]]; then
-  echo "EC logs are too large to fetch via 'oc logs'. Download manually:"
+  echo "EC logs are too large to fetch via 'oc logs'. You must download them manually."
   echo ""
   echo "  Snapshot: $SNAPSHOT"
   echo "  Test run: $TEST_PLR"
   echo "  URL: https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
   echo ""
-  echo "Steps:"
+  echo "To download:"
   echo "  1. Open URL above"
-  echo "  2. Find 'enterprise-contract' task"
-  echo "  3. Click download icon and save to ~/Downloads/"
+  echo "  2. Click download icon (⬇️) and save to ~/Downloads/"
   echo ""
   read -p "Press Enter after downloading EC log from $TEST_PLR..."
   echo ""
