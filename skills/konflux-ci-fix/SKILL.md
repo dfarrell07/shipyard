@@ -144,7 +144,7 @@ done
 REPO="${REPO:-.}"
 
 # Validate repo exists and is git repo
-if [ ! -d "$REPO" ]; then
+if ! [ -d "$REPO" ]; then
   echo "ERROR: Repository not found: $REPO"
   exit 1
 fi
