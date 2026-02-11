@@ -155,7 +155,7 @@ if ! git -C "$REPO" rev-parse --git-dir &>/dev/null; then
 fi
 
 # Change to repository directory
-if [ "$REPO" != "." ]; then
+if ! [ "$REPO" = "." ]; then
   cd "$REPO" || {
     echo "ERROR: Cannot change to directory: $REPO"
     exit 1
@@ -372,7 +372,7 @@ fi
 
 # Verify log matches this application
 app_in_log=$(head -50 "$LOG_FILE" 2>/dev/null | grep -oP '"application":\s*"\K[^"]+' | head -1)
-if [ "$app_in_log" != "$VERIFY_APP" ]; then
+if ! [ "$app_in_log" = "$VERIFY_APP" ]; then
   echo ""
   echo "ERROR: EC log is for '$app_in_log' but expected '$VERIFY_APP'"
   echo "Please download the correct log from:"
