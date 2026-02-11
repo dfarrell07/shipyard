@@ -373,13 +373,21 @@ echo ""
 
 # Get all components from EC report
 ALL_COMPONENTS=$(grep "^Name: " /tmp/ec-report.txt | sed 's/Name: //' | sort -u)
-COMPONENT_COUNT=$(echo "$ALL_COMPONENTS" | wc -l)
+if [[ -n "$ALL_COMPONENTS" ]]; then
+  COMPONENT_COUNT=$(echo "$ALL_COMPONENTS" | wc -l)
+else
+  COMPONENT_COUNT=0
+fi
 
 # Get components in current repo
 REPO_COMPONENTS=$(git ls-tree --name-only "origin/$BASE_BRANCH" .tekton/ 2>/dev/null | \
   grep -- '-pull-request\.yaml$' | \
   sed 's|.tekton/\(.*\)-pull-request\.yaml|\1|')
-REPO_COMPONENT_COUNT=$(echo "$REPO_COMPONENTS" | wc -l)
+if [[ -n "$REPO_COMPONENTS" ]]; then
+  REPO_COMPONENT_COUNT=$(echo "$REPO_COMPONENTS" | wc -l)
+else
+  REPO_COMPONENT_COUNT=0
+fi
 
 # Count components NOT in current repo
 OTHER_COMPONENT_COUNT=$((COMPONENT_COUNT - REPO_COMPONENT_COUNT))
@@ -388,8 +396,8 @@ echo "=== Multi-Repo Context ==="
 echo "EC report contains $COMPONENT_COUNT component(s) across all Submariner repos."
 echo "This run will fix $REPO_COMPONENT_COUNT component(s) in: $(basename $(pwd))"
 if [[ $OTHER_COMPONENT_COUNT -gt 0 ]]; then
-  echo "Note: $OTHER_COMPONENT_COUNT other component(s) have violations (from other repos)."
-  echo "Run /konflux-ci-fix separately on each repo to fix all violations."
+  echo "Note: EC report also contains $OTHER_COMPONENT_COUNT other component(s) from other repos."
+  echo "Run /konflux-ci-fix on each repo to address all components."
 fi
 echo ""
 
