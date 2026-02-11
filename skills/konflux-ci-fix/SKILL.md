@@ -310,7 +310,7 @@ fi
 LOG_FILE=$(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null | head -1)
 
 # Check if existing log matches this snapshot
-if [[ -n "$LOG_FILE" ]] && [[ -n "$VERIFY_SHA" ]]; then
+if [[ -n "$LOG_FILE" ]]; then
   if grep -q "$VERIFY_SHA" "$LOG_FILE" 2>/dev/null; then
     echo "Found EC log for snapshot $SNAPSHOT ✓"
     read -p "Use this log? [Y/n] " -n 1 -r
@@ -343,7 +343,7 @@ if [[ -z "$LOG_FILE" ]]; then
 fi
 
 # Verify log matches this snapshot
-if [[ -n "$VERIFY_SHA" ]] && ! grep -q "$VERIFY_SHA" "$LOG_FILE" 2>/dev/null; then
+if ! grep -q "$VERIFY_SHA" "$LOG_FILE" 2>/dev/null; then
   echo ""
   echo "ERROR: EC log doesn't match snapshot $SNAPSHOT"
   echo "Please download the correct log from:"
