@@ -129,7 +129,7 @@ if ! git -C "$REPO" rev-parse --git-dir &>/dev/null; then
 fi
 
 # Change to repository directory
-if [[ "$REPO" != "." ]]; then
+if ! [[ "$REPO" = "." ]]; then
   cd "$REPO" || {
     echo "ERROR: Cannot change to directory: $REPO"
     exit 1
@@ -523,7 +523,7 @@ for TASK in $FAILING_TASKS; do
   fi
 
   # Compare versions (simple string comparison for major.minor)
-  if [[ "$CURRENT_VERSION" != "$LATEST_VERSION" ]]; then
+  if ! [[ "$CURRENT_VERSION" = "$LATEST_VERSION" ]]; then
     echo "  $TASK: $CURRENT_VERSION → $LATEST_VERSION (update needed)"
     TASK_UPDATES["$TASK"]="$CURRENT_VERSION → $LATEST_VERSION"
 
@@ -568,7 +568,7 @@ fi
 # Verify checksum for security
 ACTUAL_SHA256=$(echo "$SCRIPT" | sha256sum | cut -d' ' -f1)
 
-if [[ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]]; then
+if ! [[ "$ACTUAL_SHA256" = "$EXPECTED_SHA256" ]]; then
   echo "ERROR: Pipeline patcher checksum mismatch!"
   echo "Expected: $EXPECTED_SHA256"
   echo "Actual:   $ACTUAL_SHA256"
@@ -744,7 +744,7 @@ while [[ $ATTEMPT -lt $MAX_ATTEMPTS ]]; do
 
   SNAPSHOT=$(jq -r '.items[-1].metadata.name' /tmp/snapshots-verify.json 2>/dev/null)
 
-  if [[ -n "$SNAPSHOT" ]] && [[ "$SNAPSHOT" != "null" ]]; then
+  if [[ -n "$SNAPSHOT" ]] && ! [[ "$SNAPSHOT" = "null" ]]; then
     # Check if build is complete
     OVERALL_STATUS=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant \
       -o jsonpath='{.status.conditions[?(@.type=="AppStudioTestSucceeded")].status}' 2>/dev/null)
