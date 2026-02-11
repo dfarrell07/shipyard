@@ -118,7 +118,7 @@ done
 REPO="${REPO:-.}"
 
 # Validate repo exists and is git repo
-if [[ ! -d "$REPO" ]]; then
+if ! [[ -d "$REPO" ]]; then
   echo "ERROR: Repository not found: $REPO"
   exit 1
 fi
@@ -422,7 +422,7 @@ if [[ -n "$BOT_PRS" ]]; then
 
   read -p "Continue creating fix PR? [y/N] " -n 1 -r
   echo
-  if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+  if ! [[ $REPLY =~ ^[Yy]$ ]]; then
     echo "Review and merge bot PR(s) as needed. Re-run skill if issues remain."
     exit 0
   fi
@@ -703,7 +703,7 @@ echo ""
 read -p "Have you created the PR? [y/N] " -n 1 -r
 echo
 
-if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+if ! [[ $REPLY =~ ^[Yy]$ ]]; then
   echo "Verification skipped. Run /konflux-ci-fix again later to verify."
   exit 0
 fi
