@@ -372,23 +372,18 @@ REPO_COMPONENTS=$(git ls-tree --name-only "origin/$BASE_BRANCH" .tekton/ 2>/dev/
   grep -- '-pull-request\.yaml$' | \
   sed 's|.tekton/\(.*\)-pull-request\.yaml|\1|')
 
-if [[ -z "$REPO_COMPONENTS" ]]; then
-  echo "Components in this repo: (none found)"
-  echo ""
-else
-  echo "Components in this repo:"
-  for component in $REPO_COMPONENTS; do
-    WARNINGS=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report.txt 2>/dev/null | grep -c "Warning" || echo "0")
-    VIOLATIONS=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report.txt 2>/dev/null | grep -c "Violation" || echo "0")
+echo "Components in this repo:"
+for component in $REPO_COMPONENTS; do
+  WARNINGS=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report.txt 2>/dev/null | grep -c "Warning" || echo "0")
+  VIOLATIONS=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report.txt 2>/dev/null | grep -c "Violation" || echo "0")
 
-    if [[ $VIOLATIONS -gt 0 ]] || [[ $WARNINGS -gt 0 ]]; then
-      echo "  $component: $VIOLATIONS violations, $WARNINGS warnings"
-    else
-      echo "  $component: Clean ✓"
-    fi
-  done
-  echo ""
-fi
+  if [[ $VIOLATIONS -gt 0 ]] || [[ $WARNINGS -gt 0 ]]; then
+    echo "  $component: $VIOLATIONS violations, $WARNINGS warnings"
+  else
+    echo "  $component: Clean ✓"
+  fi
+done
+echo ""
 
 # Show tasks mentioned
 FAILING_TASKS=$(grep "Term:" /tmp/ec-report.txt 2>/dev/null | awk '{print $2}' | sort -u)
@@ -498,16 +493,8 @@ FAILING_TASKS=$(cat /tmp/konflux-failing-tasks.txt 2>/dev/null)
 if [[ -z "$FAILING_TASKS" ]]; then
   echo "No specific failing tasks identified. Checking all tasks in .tekton files..."
   # Extract all task references from .tekton files
-  FAILING_TASKS=$(grep -h "quay.io/konflux-ci/tekton-catalog/task-" .tekton/*.yaml 2>/dev/null | \
+  FAILING_TASKS=$(grep -h "quay.io/konflux-ci/tekton-catalog/task-" .tekton/*.yaml | \
     sed 's/.*task-\([^:]*\):.*/\1/' | sort -u)
-
-  if [[ -z "$FAILING_TASKS" ]]; then
-    echo "WARNING: No Konflux task references found in .tekton files."
-    echo "Nothing to update. This may indicate:"
-    echo "  - .tekton files don't use standard Konflux tasks"
-    echo "  - Files are malformed or use different task format"
-    echo ""
-  fi
 fi
 
 # Track which tasks need updates
