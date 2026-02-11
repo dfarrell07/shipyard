@@ -37,6 +37,7 @@ Each invocation is independent (isolated execution context). Multiple invocation
 Verify required tools and authentication before proceeding.
 
 ```bash
+#!/bin/bash
 # Check required tools
 MISSING_TOOLS=()
 
@@ -79,6 +80,7 @@ echo "Prerequisites verified: gh, oc, jq, curl"
 Parse arguments to determine repository path and target (branch or PR).
 
 ```bash
+#!/bin/bash
 # Parse arguments: [repo] [branch|PR-###] in any order
 read -r ARG1 ARG2 REST <<<"$ARGUMENTS"
 
@@ -201,6 +203,7 @@ fi
 Query Konflux for the most recent snapshot and extract diagnostic information.
 
 ```bash
+#!/bin/bash
 # Load variables from Step 1
 BASE_BRANCH=$(cat /tmp/konflux-base-branch.txt 2>/dev/null)
 PR_NUMBER=$(cat /tmp/konflux-pr-number.txt 2>/dev/null)
@@ -272,6 +275,7 @@ echo ""
 Prompt user to download EC logs and analyze violations.
 
 ```bash
+#!/bin/bash
 # Load variables from previous steps
 BASE_BRANCH=$(cat /tmp/konflux-base-branch.txt 2>/dev/null)
 SNAPSHOT=$(cat /tmp/konflux-snapshot-name.txt 2>/dev/null)
@@ -404,6 +408,7 @@ echo "$FAILING_TASKS" > /tmp/konflux-failing-tasks.txt
 Check if Konflux bot has already proposed task updates that might fix the violations.
 
 ```bash
+#!/bin/bash
 # Load variables from previous steps
 BASE_BRANCH=$(cat /tmp/konflux-base-branch.txt 2>/dev/null)
 FAILING_TASKS=$(cat /tmp/konflux-failing-tasks.txt 2>/dev/null)
@@ -481,6 +486,7 @@ fi
 Create a fix branch from the base branch.
 
 ```bash
+#!/bin/bash
 # Load variables from Step 1
 BASE_BRANCH=$(cat /tmp/konflux-base-branch.txt 2>/dev/null)
 
@@ -523,6 +529,7 @@ echo ""
 Check current task versions against latest, update versions, and run pipeline patcher for SHA updates.
 
 ```bash
+#!/bin/bash
 # Pipeline patcher constants (for SHA verification later)
 PATCHER_SHA="b001763bb1cd0286a894cfb570fe12dd7f4504bd"
 EXPECTED_SHA256="080ad5d7cf7d0cee732a774b7e4dda0e2ccf26b58e08a8516a3b812bc73beb53"
@@ -633,6 +640,7 @@ echo "Task references updated successfully"
 Stage .tekton files and create commit.
 
 ```bash
+#!/bin/bash
 echo ""
 echo "=== Committing Changes ==="
 echo ""
@@ -680,6 +688,7 @@ echo ""
 Extract variables and generate PR command for user to execute.
 
 ```bash
+#!/bin/bash
 # Load BASE_BRANCH from Step 1 (single source of truth)
 BASE_BRANCH=$(cat /tmp/konflux-base-branch.txt 2>/dev/null)
 
@@ -739,6 +748,7 @@ echo ""
 After PR is created, poll for new snapshot and verify fix effectiveness.
 
 ```bash
+#!/bin/bash
 echo "=== Verification (Optional) ==="
 echo ""
 echo "After creating the PR, you can verify the fix by checking the new build."
