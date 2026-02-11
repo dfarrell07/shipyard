@@ -104,7 +104,7 @@ for arg in "$ARG1" "$ARG2"; do
     PR_NUMBER="${BASH_REMATCH[1]}"
     TARGET="PR-${PR_NUMBER}"
   # Check if it's a path (repo)
-  elif [[ "$arg" == /* ]] || [[ "$arg" == ./* ]] || [[ "$arg" == ../* ]] || [[ -d "$arg" ]]; then
+  elif [[ "$arg" =~ ^/ ]] || [[ "$arg" =~ ^\./ ]] || [[ "$arg" =~ ^\.\./ ]] || [[ -d "$arg" ]]; then
     [[ -n "$REPO" ]] && { echo "ERROR: Multiple repositories specified"; exit 1; }
     REPO="$arg"
   # Otherwise it's a branch
