@@ -118,7 +118,7 @@ done
 REPO="${REPO:-.}"
 
 # Validate repo exists and is git repo
-if ! [[ -d "$REPO" ]]; then
+if [[ ! -d "$REPO" ]]; then
   echo "ERROR: Repository not found: $REPO"
   exit 1
 fi
@@ -129,7 +129,7 @@ if ! git -C "$REPO" rev-parse --git-dir &>/dev/null; then
 fi
 
 # Change to repository directory
-if ! [[ "$REPO" = "." ]]; then
+if [[ "$REPO" != "." ]]; then
   cd "$REPO" || {
     echo "ERROR: Cannot change to directory: $REPO"
     exit 1
@@ -270,7 +270,7 @@ echo ""
 
 ## Step 3: Analyze Enterprise Contract Logs
 
-Prompt user to download EC logs and analyze violations.
+Prompt user to download EC logs and analyze warnings and violations.
 
 ```bash
 # Load variables from previous steps
@@ -376,7 +376,7 @@ echo "$FAILING_TASKS" > /tmp/konflux-failing-tasks.txt
 
 ## Step 3.5: Check for Existing Konflux Bot PRs
 
-Check if Konflux bot has already proposed task updates that might fix the violations.
+Check if Konflux bot has already proposed task updates that might fix the issues.
 
 ```bash
 # Load variables from previous steps
@@ -678,7 +678,7 @@ echo ""
 read -p "Have you created the PR? [y/N] " -n 1 -r
 echo
 
-if ! [[ $REPLY =~ ^[Yy]$ ]]; then
+if [[ ! $REPLY =~ ^[Yy]$ ]]; then
   echo "Verification skipped. Run /konflux-ci-fix again later to verify."
   exit 0
 fi
