@@ -332,33 +332,46 @@ if [ -z "$VERIFY_APP" ]; then
   exit 1
 fi
 
+# Extract version from application name for display
+# submariner-0-22 → 0.22
+extract_version() {
+  local app="$1"
+  echo "$app" | sed -E 's/.*([0-9])-([0-9]+)$/\1.\2/'
+}
+
+EXPECTED_VERSION=$(extract_version "$VERIFY_APP")
+
 # Find existing log matching this application
 LOG_FILE=""
-echo "Searching for EC logs matching: $VERIFY_APP"
+echo "Looking for release-${EXPECTED_VERSION} EC logs in ~/Downloads..."
 while IFS= read -r log; do
   app_in_log=$(head -50 "$log" 2>/dev/null | grep -oP '"application":\s*"\K[^"]+' | head -1)
-  if [ "$app_in_log" = "$VERIFY_APP" ]; then
-    LOG_FILE="$log"
-    echo "Found EC log for $VERIFY_APP: $(basename "$log")"
-    read -p "Use this log? [Y/n] " -n 1 -r
-    echo
-    if [ "$REPLY" = "n" ] || [ "$REPLY" = "N" ]; then
-      LOG_FILE=""
-    else
-      break
-    fi
+
+  # Skip silently if can't read or doesn't match
+  [ -z "$app_in_log" ] && continue
+  [ "$app_in_log" = "$VERIFY_APP" ] || continue
+
+  # Found a match - show it
+  found_version=$(extract_version "$app_in_log")
+  echo "Found: $(basename "$log") (release-${found_version})"
+
+  LOG_FILE="$log"
+  read -p "Use this log? [Y/n] " -n 1 -r
+  echo
+
+  if ! [ "$REPLY" = "n" ] && ! [ "$REPLY" = "N" ]; then
+    break
+  else
+    LOG_FILE=""
   fi
 done < <(find ~/Downloads -maxdepth 1 -name 'submariner-enterprise-*.log' -type f -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null)
 
 # Download if needed
 if [ -z "$LOG_FILE" ]; then
-  echo "Download EC log from:"
-  echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
   echo ""
-  echo "Instructions:"
-  echo "  1. Open the URL above"
-  echo "  2. Click the 'Download' link"
-  echo "  3. Save to ~/Downloads/ (filename: submariner-enterprise-*.log)"
+  echo "No release-${EXPECTED_VERSION} log found."
+  echo "Download from: https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
+  echo "(Verify application shows: $VERIFY_APP)"
   echo ""
   read -p "Press Enter after downloading..."
   echo ""
@@ -372,15 +385,20 @@ fi
 
 # Verify log matches this application
 app_in_log=$(head -50 "$LOG_FILE" 2>/dev/null | grep -oP '"application":\s*"\K[^"]+' | head -1)
+found_version=$(extract_version "$app_in_log")
+
 if ! [ "$app_in_log" = "$VERIFY_APP" ]; then
   echo ""
-  echo "ERROR: EC log is for '$app_in_log' but expected '$VERIFY_APP'"
-  echo "Please download the correct log from:"
+  echo "ERROR: Wrong version"
+  echo "  Expected: release-${EXPECTED_VERSION}"
+  echo "  Found:    release-${found_version}"
+  echo ""
+  echo "Download correct log from:"
   echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
   exit 1
 fi
 
-echo "Using EC log: $LOG_FILE"
+echo "Using: $(basename "$LOG_FILE") (release-${EXPECTED_VERSION})"
 
 # Extract report section (between "Success:" and "DEBUG OUTPUT")
 sed -n '/^[[:space:]]*Success: /,/^----- DEBUG OUTPUT -----/p' "$LOG_FILE" > /tmp/ec-report-full.txt
@@ -390,7 +408,7 @@ head -n -1 /tmp/ec-report-full.txt > /tmp/ec-report.txt
 cp /tmp/ec-report.txt /tmp/konflux-ec-report-before.txt
 
 echo ""
-echo "=== EC Report Summary ==="
+echo "=== EC Report (release-${EXPECTED_VERSION}) ==="
 
 # Show overall result
 head -3 /tmp/ec-report.txt
