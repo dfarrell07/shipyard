@@ -442,7 +442,7 @@ if [[ -n "$BOT_PRS" ]]; then
 
   read -p "Continue creating fix PR? [y/N] " -n 1 -r
   echo
-  if ! [[ $REPLY =~ ^[Yy]$ ]]; then
+  if [[ "$REPLY" != "y" ]] && [[ "$REPLY" != "Y" ]]; then
     echo "Review and merge bot PR(s) as needed. Re-run skill if issues remain."
     exit 0
   fi
@@ -723,7 +723,7 @@ echo ""
 read -p "Have you created the PR? [y/N] " -n 1 -r
 echo
 
-if ! [[ $REPLY =~ ^[Yy]$ ]]; then
+if [[ "$REPLY" != "y" ]] && [[ "$REPLY" != "Y" ]]; then
   echo "Verification skipped. Run /konflux-ci-fix again later to verify."
   exit 0
 fi
@@ -756,7 +756,7 @@ ATTEMPT=0
 SNAPSHOT=""
 
 echo "Waiting for new snapshot..."
-while [[ $ATTEMPT -lt $MAX_ATTEMPTS ]]; do
+while [[ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ]]; do
   oc get snapshots -n submariner-tenant \
     -l "pac.test.appstudio.openshift.io/pull-request=${PR_NUMBER}" \
     --sort-by=.metadata.creationTimestamp \
@@ -855,29 +855,29 @@ echo ""
 # Compare violations and warnings per component
 echo "Component comparison (before → after):"
 # Use git ls-tree to handle case where we might not be on fix branch
-for component in $(git ls-tree --name-only "origin/$BASE_BRANCH" .tekton/ 2>/dev/null | \
-  grep -- '-pull-request\.yaml$' | \
-  sed 's|.tekton/\(.*\)-pull-request\.yaml|\1|'); do
-  V_BEFORE=$(grep -A 2 "Name: ${component}\$" /tmp/konflux-ec-report-before.txt 2>/dev/null | grep -c "Violation" || echo "0")
-  V_AFTER=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report-new.txt 2>/dev/null | grep -c "Violation" || echo "0")
-  W_BEFORE=$(grep -A 2 "Name: ${component}\$" /tmp/konflux-ec-report-before.txt 2>/dev/null | grep -c "Warning" || echo "0")
-  W_AFTER=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report-new.txt 2>/dev/null | grep -c "Warning" || echo "0")
+while IFS= read -r component; do
+  V_BEFORE=$(grep -A 2 "Name: ${component}$" /tmp/konflux-ec-report-before.txt 2>/dev/null | grep -c "Violation")
+  V_AFTER=$(grep -A 2 "Name: ${component}$" /tmp/ec-report-new.txt 2>/dev/null | grep -c "Violation")
+  W_BEFORE=$(grep -A 2 "Name: ${component}$" /tmp/konflux-ec-report-before.txt 2>/dev/null | grep -c "Warning")
+  W_AFTER=$(grep -A 2 "Name: ${component}$" /tmp/ec-report-new.txt 2>/dev/null | grep -c "Warning")
 
   TOTAL_BEFORE=$((V_BEFORE + W_BEFORE))
   TOTAL_AFTER=$((V_AFTER + W_AFTER))
 
-  if [[ $TOTAL_AFTER -eq 0 ]] && [[ $TOTAL_BEFORE -eq 0 ]]; then
+  if [[ "$TOTAL_AFTER" -eq 0 ]] && [[ "$TOTAL_BEFORE" -eq 0 ]]; then
     echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w (clean)"
-  elif [[ $TOTAL_AFTER -eq 0 ]]; then
+  elif [[ "$TOTAL_AFTER" -eq 0 ]]; then
     echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w ✓ (fixed)"
-  elif [[ $TOTAL_AFTER -lt $TOTAL_BEFORE ]]; then
+  elif [[ "$TOTAL_AFTER" -lt "$TOTAL_BEFORE" ]]; then
     echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w ✓ (improved)"
-  elif [[ $TOTAL_AFTER -eq $TOTAL_BEFORE ]]; then
+  elif [[ "$TOTAL_AFTER" -eq "$TOTAL_BEFORE" ]]; then
     echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w (unchanged)"
   else
     echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w ✗ (worse)"
   fi
-done
+done < <(git ls-tree --name-only "origin/$BASE_BRANCH" .tekton/ 2>/dev/null | \
+  grep -- '-pull-request\.yaml$' | \
+  sed 's|.tekton/\(.*\)-pull-request\.yaml|\1|')
 echo ""
 
 echo "Verification complete!"
