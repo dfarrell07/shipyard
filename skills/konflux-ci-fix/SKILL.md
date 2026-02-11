@@ -144,7 +144,7 @@ done
 REPO="${REPO:-.}"
 
 # Validate repo exists and is git repo
-if ! [[ -d "$REPO" ]]; then
+if [ ! -d "$REPO" ]; then
   echo "ERROR: Repository not found: $REPO"
   exit 1
 fi
@@ -155,7 +155,7 @@ if ! git -C "$REPO" rev-parse --git-dir &>/dev/null; then
 fi
 
 # Change to repository directory
-if ! [[ "$REPO" = "." ]]; then
+if [ "$REPO" != "." ]; then
   cd "$REPO" || {
     echo "ERROR: Cannot change to directory: $REPO"
     exit 1
@@ -334,13 +334,15 @@ fi
 
 # Find existing log matching this application
 LOG_FILE=""
+echo "Searching for EC logs matching: $VERIFY_APP"
 while IFS= read -r log; do
-  if grep -q "\"application\":[[:space:]]*\"$VERIFY_APP\"" "$log" 2>/dev/null; then
+  app_in_log=$(head -50 "$log" 2>/dev/null | grep -oP '"application":\s*"\K[^"]+' | head -1)
+  if [ "$app_in_log" = "$VERIFY_APP" ]; then
     LOG_FILE="$log"
-    echo "Found EC log for $VERIFY_APP ✓"
+    echo "Found EC log for $VERIFY_APP: $(basename "$log")"
     read -p "Use this log? [Y/n] " -n 1 -r
     echo
-    if [[ "$REPLY" = "n" ]] || [[ "$REPLY" = "N" ]]; then
+    if [ "$REPLY" = "n" ] || [ "$REPLY" = "N" ]; then
       LOG_FILE=""
     else
       break
@@ -369,9 +371,10 @@ if [[ -z "$LOG_FILE" ]]; then
 fi
 
 # Verify log matches this application
-if ! grep -q "\"application\":[[:space:]]*\"$VERIFY_APP\"" "$LOG_FILE" 2>/dev/null; then
+app_in_log=$(head -50 "$LOG_FILE" 2>/dev/null | grep -oP '"application":\s*"\K[^"]+' | head -1)
+if [ "$app_in_log" != "$VERIFY_APP" ]; then
   echo ""
-  echo "ERROR: EC log doesn't match application $VERIFY_APP"
+  echo "ERROR: EC log is for '$app_in_log' but expected '$VERIFY_APP'"
   echo "Please download the correct log from:"
   echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
   exit 1
