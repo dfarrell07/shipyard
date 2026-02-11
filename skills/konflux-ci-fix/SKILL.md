@@ -830,10 +830,12 @@ for component in $(git ls-tree --name-only "origin/$BASE_BRANCH" .tekton/ 2>/dev
   TOTAL_BEFORE=$((V_BEFORE + W_BEFORE))
   TOTAL_AFTER=$((V_AFTER + W_AFTER))
 
-  if [[ $TOTAL_AFTER -lt $TOTAL_BEFORE ]]; then
-    echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w ✓ (improved)"
-  elif [[ $TOTAL_AFTER -eq 0 ]]; then
+  if [[ $TOTAL_AFTER -eq 0 ]] && [[ $TOTAL_BEFORE -eq 0 ]]; then
     echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w (clean)"
+  elif [[ $TOTAL_AFTER -eq 0 ]]; then
+    echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w ✓ (fixed)"
+  elif [[ $TOTAL_AFTER -lt $TOTAL_BEFORE ]]; then
+    echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w ✓ (improved)"
   elif [[ $TOTAL_AFTER -eq $TOTAL_BEFORE ]]; then
     echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w (unchanged)"
   else
@@ -907,7 +909,7 @@ gh pr create \
 - Component built: submariner-operator-0-21
 - New EC status: Passed
 - Component comparison:
-  - submariner-operator-0-21: 10v+2w → 0v+0w ✓ (improved)
+  - submariner-operator-0-21: 10v+2w → 0v+0w ✓ (fixed)
   - submariner-bundle-0-21: 3v+0w → 3v+0w (unchanged - not rebuilt in this PR)
 ```
 
