@@ -280,6 +280,7 @@ Prompt user to download EC logs and analyze warnings and violations.
 # Load variables from previous steps
 SNAPSHOT=$(cat /tmp/konflux-snapshot-name.txt 2>/dev/null)
 TEST_PLR=$(cat /tmp/konflux-test-plr.txt 2>/dev/null)
+BASE_BRANCH=$(cat /tmp/konflux-base-branch.txt 2>/dev/null)
 
 echo "=== Reviewing Enterprise Contract Logs ==="
 echo "Checking for warnings and violations..."
@@ -741,7 +742,7 @@ done
 
 if [[ -z "$SNAPSHOT" ]] || [[ "$SNAPSHOT" == "null" ]]; then
   echo ""
-  echo "No snapshot found after $((MAX_ATTEMPTS * 30)) seconds."
+  echo "No snapshot found after waiting."
   echo "Build may not have started yet. Try again later."
   echo ""
   echo "If build doesn't start automatically, you may need to trigger a retest:"
@@ -852,8 +853,8 @@ When complete, provide a summary including:
    - New snapshot name
    - Component built (which component triggered this snapshot)
    - New EC status
-   - Component violation comparison (before → after)
-   - Note: Other repo components may still show violations if they haven't rebuilt yet from this PR
+   - Component comparison (violations + warnings, before → after)
+   - Note: Other repo components may still show issues if they haven't rebuilt yet from this PR
 9. **Status**: Success, partial success, or blocked
 10. **Warnings**: Any warnings (e.g., auth issues, etc.)
 
@@ -893,9 +894,9 @@ gh pr create \
 - New snapshot: submariner-0-21-def456-on-pull-request-xyz
 - Component built: submariner-operator-0-21
 - New EC status: Passed
-- Component violations:
-  - submariner-operator-0-21: 12 → 0 ✓ (improved)
-  - submariner-bundle-0-21: 3 → 3 (unchanged - not rebuilt in this PR)
+- Component comparison:
+  - submariner-operator-0-21: 10v+2w → 0v+0w ✓ (improved)
+  - submariner-bundle-0-21: 3v+0w → 3v+0w (unchanged - not rebuilt in this PR)
 ```
 
 ---
