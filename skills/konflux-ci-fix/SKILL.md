@@ -291,6 +291,12 @@ VERIFY_SHA=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant \
   -o jsonpath='{.spec.components[0].containerImage}' 2>/dev/null | \
   grep -oP '@sha256:\K[a-f0-9]+')
 
+if [[ -z "$VERIFY_SHA" ]]; then
+  echo "ERROR: Could not extract component SHA from snapshot $SNAPSHOT"
+  echo "Cannot verify EC log authenticity without SHA."
+  exit 1
+fi
+
 # Find existing log
 LOG_FILE=$(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null | head -1)
 
@@ -312,12 +318,18 @@ if [[ -z "$LOG_FILE" ]]; then
   echo "Download EC log from:"
   echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
   echo ""
+  echo "Instructions:"
+  echo "  1. Open the URL above"
+  echo "  2. Find the 'enterprise-contract' task"
+  echo "  3. Click the download icon to save the log"
+  echo "  4. Save to ~/Downloads/ (filename: submariner-enterprise-*.log)"
+  echo ""
   read -p "Press Enter after downloading..."
   echo ""
 
   LOG_FILE=$(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null | head -1)
   if [[ -z "$LOG_FILE" ]]; then
-    echo "ERROR: No EC log found in ~/Downloads/"
+    echo "ERROR: No EC log found matching pattern: ~/Downloads/submariner-enterprise-*.log"
     exit 1
   fi
 fi
@@ -775,9 +787,11 @@ echo "Test logs: https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.co
 echo ""
 
 # Prompt for new EC log
-echo "To verify the fix:"
-echo "  1. Download the new EC log from the test logs URL above"
-echo "  2. Save to ~/Downloads/"
+echo "To verify the fix, download the new EC log:"
+echo "  1. Open the test logs URL above"
+echo "  2. Find the 'enterprise-contract' task"
+echo "  3. Click the download icon to save the log"
+echo "  4. Save to ~/Downloads/ (filename: submariner-enterprise-*.log)"
 echo ""
 read -p "Press Enter after downloading the new EC log..."
 echo ""
