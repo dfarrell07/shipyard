@@ -366,34 +366,50 @@ echo ""
 echo "=== EC Report Analysis ==="
 echo ""
 
-# 1. Overall result
+# Show overall result
 echo "Overall result:"
 head -3 /tmp/ec-report.txt
 echo ""
 
-# 2. Count by error type
+# Get all components from EC report
+ALL_COMPONENTS=$(grep "^Name: " /tmp/ec-report.txt | sed 's/Name: //' | sort -u)
+COMPONENT_COUNT=$(echo "$ALL_COMPONENTS" | wc -l)
+
+# Get components in current repo
+REPO_COMPONENTS=$(git ls-tree --name-only "origin/$BASE_BRANCH" .tekton/ 2>/dev/null | \
+  grep -- '-pull-request\.yaml$' | \
+  sed 's|.tekton/\(.*\)-pull-request\.yaml|\1|')
+REPO_COMPONENT_COUNT=$(echo "$REPO_COMPONENTS" | wc -l)
+
+# Count components NOT in current repo
+OTHER_COMPONENT_COUNT=$((COMPONENT_COUNT - REPO_COMPONENT_COUNT))
+
+echo "=== Multi-Repo Context ==="
+echo "EC report contains $COMPONENT_COUNT component(s) across all Submariner repos."
+echo "This run will fix $REPO_COMPONENT_COUNT component(s) in: $(basename $(pwd))"
+if [[ $OTHER_COMPONENT_COUNT -gt 0 ]]; then
+  echo "Note: $OTHER_COMPONENT_COUNT other component(s) have violations (from other repos)."
+  echo "Run /konflux-ci-fix separately on each repo to fix all violations."
+fi
+echo ""
+
+# Show THIS repo's components
+echo "Components in THIS repo:"
+for component in $REPO_COMPONENTS; do
+  VIOLATIONS=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report.txt 2>/dev/null | grep -c "Violation" || echo "0")
+  if [[ $VIOLATIONS -gt 0 ]]; then
+    echo "  $component: $VIOLATIONS violations"
+  else
+    echo "  $component: No violations ✓"
+  fi
+done
+echo ""
+
+# Keep existing useful analysis
 echo "Violations by type:"
 grep -E "^[[:space:]]*(✕ \[Violation\]|› \[Warning\])" /tmp/ec-report.txt | sort | uniq -c | sort -rn
 echo ""
 
-# 3. Identify repository components (read from remote branch)
-echo "Repository components:"
-git ls-tree --name-only "origin/$BASE_BRANCH" .tekton/ 2>/dev/null | \
-  grep -- '-pull-request\.yaml$' | \
-  sed 's|.tekton/\(.*\)-pull-request\.yaml|\1|'
-echo ""
-
-# 4. Check each component for violations
-echo "Component violation status:"
-for component in $(git ls-tree --name-only "origin/$BASE_BRANCH" .tekton/ 2>/dev/null | \
-  grep -- '-pull-request\.yaml$' | \
-  sed 's|.tekton/\(.*\)-pull-request\.yaml|\1|'); do
-  VIOLATIONS=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report.txt 2>/dev/null | grep -c "Violation" || echo "0")
-  echo "  $component: $VIOLATIONS violations"
-done
-echo ""
-
-# 5. Extract failing tasks
 echo "Tasks mentioned in violations:"
 FAILING_TASKS=$(grep "Term:" /tmp/ec-report.txt 2>/dev/null | awk '{print $2}' | sort -u)
 if [[ -n "$FAILING_TASKS" ]]; then
