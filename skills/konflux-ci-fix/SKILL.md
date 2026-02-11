@@ -328,16 +328,19 @@ fi
 
 # Find existing log matching this application
 LOG_FILE=""
-for log in $(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null); do
+while IFS= read -r -d '' log; do
   if grep -q "\"application\":[[:space:]]*\"$VERIFY_APP\"" "$log" 2>/dev/null; then
     LOG_FILE="$log"
     echo "Found EC log for $VERIFY_APP ✓"
     read -p "Use this log? [Y/n] " -n 1 -r
     echo
-    [[ $REPLY =~ ^[Nn]$ ]] && LOG_FILE=""
-    break
+    if [[ "$REPLY" = "n" ]] || [[ "$REPLY" = "N" ]]; then
+      LOG_FILE=""
+    else
+      break
+    fi
   fi
-done
+done < <(find ~/Downloads -maxdepth 1 -name 'submariner-enterprise-*.log' -type f -print0 | xargs -0 ls -t)
 
 # Download if needed
 if [[ -z "$LOG_FILE" ]]; then
@@ -391,10 +394,10 @@ REPO_COMPONENTS=$(git ls-tree --name-only "origin/$BASE_BRANCH" .tekton/ 2>/dev/
 
 echo "Components in this repo:"
 for component in $REPO_COMPONENTS; do
-  WARNINGS=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report.txt 2>/dev/null | grep -c "Warning" || echo "0")
-  VIOLATIONS=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report.txt 2>/dev/null | grep -c "Violation" || echo "0")
+  WARNINGS=$(grep -A 2 "Name: ${component}$" /tmp/ec-report.txt 2>/dev/null | grep -c "Warning")
+  VIOLATIONS=$(grep -A 2 "Name: ${component}$" /tmp/ec-report.txt 2>/dev/null | grep -c "Violation")
 
-  if [[ $VIOLATIONS -gt 0 ]] || [[ $WARNINGS -gt 0 ]]; then
+  if [[ "$VIOLATIONS" -gt 0 ]] || [[ "$WARNINGS" -gt 0 ]]; then
     echo "  $component: $VIOLATIONS violations, $WARNINGS warnings"
   else
     echo "  $component: Clean ✓"
