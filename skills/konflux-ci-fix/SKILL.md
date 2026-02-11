@@ -277,83 +277,56 @@ Prompt user to download EC logs and analyze violations.
 SNAPSHOT=$(cat /tmp/konflux-snapshot-name.txt 2>/dev/null)
 TEST_PLR=$(cat /tmp/konflux-test-plr.txt 2>/dev/null)
 
-echo "=== Enterprise Contract Log Analysis ==="
+echo "=== Reviewing Enterprise Contract Logs ==="
+echo "Checking for warnings and violations..."
 echo ""
+
+# Get component SHA from snapshot for verification
+VERIFY_SHA=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant \
+  -o jsonpath='{.spec.components[0].containerImage}' 2>/dev/null | \
+  grep -oP '@sha256:\K[a-f0-9]+')
 
 # Find existing log
 LOG_FILE=$(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null | head -1)
 
-# Handle existing log
-if [[ -n "$LOG_FILE" ]] && [[ -n "$SNAPSHOT" ]]; then
-  # Check if existing log matches snapshot
-  if grep -q "$SNAPSHOT" "$LOG_FILE" 2>/dev/null; then
-    echo "Found existing EC log: $LOG_FILE"
-
-    # Calculate and show age
-    FILE_TIME=$(stat -c %Y "$LOG_FILE" 2>/dev/null || stat -f %m "$LOG_FILE" 2>/dev/null || echo 0)
-    CURRENT_TIME=$(date +%s)
-    AGE_HOURS=$(( (CURRENT_TIME - FILE_TIME) / 3600 ))
-
-    echo "  Snapshot: $SNAPSHOT ✓"
-    echo "  File age: $AGE_HOURS hours"
-
-    if [[ $AGE_HOURS -gt 4 ]]; then
-      echo "  ⚠️  Log is $AGE_HOURS hours old"
-    fi
-
-    echo ""
+# Check if existing log matches this snapshot
+if [[ -n "$LOG_FILE" ]] && [[ -n "$VERIFY_SHA" ]]; then
+  if grep -q "$VERIFY_SHA" "$LOG_FILE" 2>/dev/null; then
+    echo "Found EC log for snapshot $SNAPSHOT ✓"
     read -p "Use this log? [Y/n] " -n 1 -r
     echo
-    if [[ $REPLY =~ ^[Nn]$ ]]; then
-      LOG_FILE=""
-    fi
+    [[ $REPLY =~ ^[Nn]$ ]] && LOG_FILE=""
   else
-    # Existing log doesn't match snapshot
-    echo "Found EC log but it doesn't match snapshot $SNAPSHOT"
+    echo "Found EC log but it's from different snapshot"
     LOG_FILE=""
   fi
-elif [[ -n "$LOG_FILE" ]] && [[ -z "$SNAPSHOT" ]]; then
-  # Log exists but can't verify without snapshot
-  echo "Found EC log but cannot verify (snapshot name not available)"
-  LOG_FILE=""
 fi
 
 # Download if needed
 if [[ -z "$LOG_FILE" ]]; then
-  echo "EC logs are too large to fetch via 'oc logs'. You must download them manually."
+  echo "Download EC log from:"
+  echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
   echo ""
-  echo "  Snapshot: $SNAPSHOT"
-  echo "  Test run: $TEST_PLR"
-  echo "  URL: https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
-  echo ""
-  echo "To download:"
-  echo "  1. Open URL above"
-  echo "  2. Click download icon (⬇️) and save to ~/Downloads/"
-  echo ""
-  read -p "Press Enter after downloading EC log from $TEST_PLR..."
+  read -p "Press Enter after downloading..."
   echo ""
 
-  # Find downloaded log
   LOG_FILE=$(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null | head -1)
   if [[ -z "$LOG_FILE" ]]; then
     echo "ERROR: No EC log found in ~/Downloads/"
-    echo "Expected pattern: submariner-enterprise-*.log"
     exit 1
   fi
 fi
 
-echo "Using EC log: $LOG_FILE"
-
-# Single verification - log must contain snapshot name
-if [[ -n "$SNAPSHOT" ]] && ! grep -q "$SNAPSHOT" "$LOG_FILE" 2>/dev/null; then
+# Verify log matches this snapshot
+if [[ -n "$VERIFY_SHA" ]] && ! grep -q "$VERIFY_SHA" "$LOG_FILE" 2>/dev/null; then
   echo ""
-  echo "ERROR: Log doesn't match snapshot"
-  echo "  Expected: $SNAPSHOT"
-  echo "  Test run: $TEST_PLR"
-  echo ""
-  echo "Please download from: https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
+  echo "ERROR: EC log doesn't match snapshot $SNAPSHOT"
+  echo "Please download the correct log from:"
+  echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
   exit 1
 fi
+
+echo "Using EC log: $LOG_FILE"
 
 # Extract report section (between "Success:" and "DEBUG OUTPUT")
 sed -n '/^[[:space:]]*Success: /,/^----- DEBUG OUTPUT -----/p' "$LOG_FILE" > /tmp/ec-report-full.txt
@@ -363,67 +336,35 @@ head -n -1 /tmp/ec-report-full.txt > /tmp/ec-report.txt
 cp /tmp/ec-report.txt /tmp/konflux-ec-report-before.txt
 
 echo ""
-echo "=== EC Report Analysis ==="
-echo ""
+echo "=== EC Report Summary ==="
 
 # Show overall result
-echo "Overall result:"
 head -3 /tmp/ec-report.txt
 echo ""
 
-# Get all components from EC report
-ALL_COMPONENTS=$(grep "^Name: " /tmp/ec-report.txt | sed 's/Name: //' | sort -u)
-if [[ -n "$ALL_COMPONENTS" ]]; then
-  COMPONENT_COUNT=$(echo "$ALL_COMPONENTS" | wc -l)
-else
-  COMPONENT_COUNT=0
-fi
-
-# Get components in current repo
+# Show components in THIS repo
 REPO_COMPONENTS=$(git ls-tree --name-only "origin/$BASE_BRANCH" .tekton/ 2>/dev/null | \
   grep -- '-pull-request\.yaml$' | \
   sed 's|.tekton/\(.*\)-pull-request\.yaml|\1|')
-if [[ -n "$REPO_COMPONENTS" ]]; then
-  REPO_COMPONENT_COUNT=$(echo "$REPO_COMPONENTS" | wc -l)
-else
-  REPO_COMPONENT_COUNT=0
-fi
 
-# Count components NOT in current repo
-OTHER_COMPONENT_COUNT=$((COMPONENT_COUNT - REPO_COMPONENT_COUNT))
-
-echo "=== Multi-Repo Context ==="
-echo "EC report contains $COMPONENT_COUNT component(s) across all Submariner repos."
-echo "This run will fix $REPO_COMPONENT_COUNT component(s) in: $(basename $(pwd))"
-if [[ $OTHER_COMPONENT_COUNT -gt 0 ]]; then
-  echo "Note: EC report also contains $OTHER_COMPONENT_COUNT other component(s) from other repos."
-  echo "Run /konflux-ci-fix on each repo to address all components."
-fi
-echo ""
-
-# Show THIS repo's components
-echo "Components in THIS repo:"
+echo "Components in this repo:"
 for component in $REPO_COMPONENTS; do
+  WARNINGS=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report.txt 2>/dev/null | grep -c "Warning" || echo "0")
   VIOLATIONS=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report.txt 2>/dev/null | grep -c "Violation" || echo "0")
-  if [[ $VIOLATIONS -gt 0 ]]; then
-    echo "  $component: $VIOLATIONS violations"
+
+  if [[ $VIOLATIONS -gt 0 ]] || [[ $WARNINGS -gt 0 ]]; then
+    echo "  $component: $VIOLATIONS violations, $WARNINGS warnings"
   else
-    echo "  $component: No violations ✓"
+    echo "  $component: Clean ✓"
   fi
 done
 echo ""
 
-# Keep existing useful analysis
-echo "Violations by type:"
-grep -E "^[[:space:]]*(✕ \[Violation\]|› \[Warning\])" /tmp/ec-report.txt | sort | uniq -c | sort -rn
-echo ""
-
-echo "Tasks mentioned in violations:"
+# Show tasks mentioned
 FAILING_TASKS=$(grep "Term:" /tmp/ec-report.txt 2>/dev/null | awk '{print $2}' | sort -u)
 if [[ -n "$FAILING_TASKS" ]]; then
+  echo "Tasks mentioned in issues:"
   echo "$FAILING_TASKS"
-else
-  echo "  None found in EC report"
 fi
 echo ""
 
@@ -440,71 +381,28 @@ Check if Konflux bot has already proposed task updates that might fix the violat
 ```bash
 # Load variables from previous steps
 BASE_BRANCH=$(cat /tmp/konflux-base-branch.txt 2>/dev/null)
-FAILING_TASKS=$(cat /tmp/konflux-failing-tasks.txt 2>/dev/null)
 
-# Query recent bot PRs for this base branch
-# Note: Bot author includes cluster suffix (e.g., app/red-hat-konflux-kflux-prd-rh02)
-# so we filter with jq prefix match instead of --author exact match
+echo ""
+echo "=== Checking Konflux Bot PRs ==="
+
 BOT_PRS=$(gh pr list --base "$BASE_BRANCH" --state open --json number,title,url,author \
-  --jq '.[] | select(.author.login? // "" | startswith("app/red-hat-konflux")) | "#\(.number): \(.title) - \(.url)"' 2>/dev/null || true)
+  --jq '.[] | select(.author.login? // "" | startswith("app/red-hat-konflux")) | "\(.number): \(.title) - \(.url)"')
 
 if [[ -n "$BOT_PRS" ]]; then
-  echo ""
-  echo "=== Existing Konflux Bot PRs ==="
+  echo "Found bot PR(s):"
   echo "$BOT_PRS"
   echo ""
-
-  # Format failing tasks for display
-  if [[ -n "$FAILING_TASKS" ]]; then
-    echo "Tasks with violations:"
-    echo "$FAILING_TASKS" | sed 's/^/  - /'
-  else
-    echo "Tasks with violations: None found"
-  fi
+  echo "Bot PRs typically update task SHAs. Review if they address the issues above."
   echo ""
 
-  # Handle singular/plural messaging
-  BOT_PR_COUNT=$(echo "$BOT_PRS" | wc -l)
-  if [[ $BOT_PR_COUNT -eq 1 ]]; then
-    PR_TEXT="PR"
-    VERB_BE="is"
-    PRONOUN="it's"
-  else
-    PR_TEXT="PRs"
-    VERB_BE="are"
-    PRONOUN="they're"
-  fi
-
-  echo "IMPORTANT: The bot $PR_TEXT above will likely have:"
-  echo "  - Task SHA updates to fix these violations"
-  echo "  - Version migrations (e.g., 0.2 -> 0.3 with breaking changes)"
-  echo "  - Other automated updates from Konflux"
-  echo ""
-  echo "RECOMMENDED APPROACH:"
-  echo "  1. Review the bot $PR_TEXT to see what updates are proposed"
-  echo "  2. Merge the bot $PR_TEXT ($PRONOUN typically safe and well-tested)"
-  echo "  3. Re-run this skill to verify violations are resolved"
-  echo ""
-  echo "Creating your own fix is only needed if:"
-  echo "  - Bot $PR_TEXT $VERB_BE stale or incomplete"
-  echo "  - You need custom changes beyond what the bot proposes"
-  echo ""
-  read -p "Do you want to merge the bot $PR_TEXT instead? [Y/n] " -n 1 -r
+  read -p "Continue creating fix PR? [y/N] " -n 1 -r
   echo
-  if ! [[ $REPLY =~ ^[Nn]$ ]]; then
-    echo ""
-    echo "Exiting so you can review and merge the bot $PR_TEXT."
-    echo ""
-    echo "To merge:"
-    echo "  gh pr merge <number> --auto --squash"
-    echo ""
-    echo "After merging, re-run this skill to verify the fix."
+  if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+    echo "Review and merge bot PR(s) as needed. Re-run skill if issues remain."
     exit 0
   fi
   echo ""
-  echo "Continuing with creating your own fix..."
-  echo "NOTE: This will create a PR that may conflict with the bot $PR_TEXT."
-  echo ""
+  echo "Will create PR with additional fixes..."
 fi
 ```
 
