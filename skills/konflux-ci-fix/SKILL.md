@@ -170,7 +170,7 @@ fi
 
 # Save original branch/commit for cleanup
 ORIGINAL_REF=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
-if [[ "$ORIGINAL_REF" == "HEAD" ]]; then
+if [[ "$ORIGINAL_REF" = "HEAD" ]]; then
   ORIGINAL_REF=$(git rev-parse HEAD)
 fi
 echo "$ORIGINAL_REF" > /tmp/konflux-original-ref.txt
@@ -227,7 +227,7 @@ fi
 # Get most recent snapshot (last in sorted list)
 SNAPSHOT=$(jq -r '.items[-1].metadata.name' /tmp/snapshots.json 2>/dev/null)
 
-if [[ -z "$SNAPSHOT" ]] || [[ "$SNAPSHOT" == "null" ]]; then
+if [[ -z "$SNAPSHOT" ]] || [[ "$SNAPSHOT" = "null" ]]; then
   if [[ -n "$PR_NUMBER" ]]; then
     echo "ERROR: No snapshots found for PR #$PR_NUMBER"
   else
@@ -749,7 +749,7 @@ while [[ $ATTEMPT -lt $MAX_ATTEMPTS ]]; do
     OVERALL_STATUS=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant \
       -o jsonpath='{.status.conditions[?(@.type=="AppStudioTestSucceeded")].status}' 2>/dev/null)
 
-    if [[ "$OVERALL_STATUS" == "True" ]] || [[ "$OVERALL_STATUS" == "False" ]]; then
+    if [[ "$OVERALL_STATUS" = "True" ]] || [[ "$OVERALL_STATUS" = "False" ]]; then
       echo "Build complete!"
       break
     fi
@@ -760,7 +760,7 @@ while [[ $ATTEMPT -lt $MAX_ATTEMPTS ]]; do
   sleep 30
 done
 
-if [[ -z "$SNAPSHOT" ]] || [[ "$SNAPSHOT" == "null" ]]; then
+if [[ -z "$SNAPSHOT" ]] || [[ "$SNAPSHOT" = "null" ]]; then
   echo ""
   echo "No snapshot found after waiting."
   echo "Build may not have started yet. Try again later."
