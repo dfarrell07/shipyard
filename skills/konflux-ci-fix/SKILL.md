@@ -421,8 +421,17 @@ REPO_COMPONENTS=$(git ls-tree --name-only "origin/$BASE_BRANCH" .tekton/ 2>/dev/
 
 echo "Components in this repo:"
 for component in $REPO_COMPONENTS; do
-  WARNINGS=$(grep -A 2 "Name: ${component}$" /tmp/ec-report.txt 2>/dev/null | grep -c "Warning")
-  VIOLATIONS=$(grep -A 2 "Name: ${component}$" /tmp/ec-report.txt 2>/dev/null | grep -c "Violation")
+  # Extract actual violation and warning counts
+  STATS=$(grep -A 2 "Name: ${component}$" /tmp/ec-report.txt 2>/dev/null | grep "Violations:")
+  if [ -n "$STATS" ]; then
+    VIOLATIONS=$(echo "$STATS" | sed -n 's/.*Violations: \([0-9]*\).*/\1/p')
+    WARNINGS=$(echo "$STATS" | sed -n 's/.*Warnings: \([0-9]*\).*/\1/p')
+    VIOLATIONS="${VIOLATIONS:-0}"
+    WARNINGS="${WARNINGS:-0}"
+  else
+    VIOLATIONS=0
+    WARNINGS=0
+  fi
 
   if [ "$VIOLATIONS" -gt 0 ] || [ "$WARNINGS" -gt 0 ]; then
     echo "  $component: $VIOLATIONS violations, $WARNINGS warnings"
