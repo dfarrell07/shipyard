@@ -86,7 +86,7 @@ Parse arguments to determine repository path and target (branch or PR).
 # Parse arguments: [repo] [branch|PR-###] in any order
 read -r ARG1 ARG2 REST <<<"$ARGUMENTS"
 
-if [[ -n "$REST" ]]; then
+if [ -n "$REST" ]; then
   echo "ERROR: Too many arguments. Usage: /konflux-ci-fix [branch|PR-###] [repo]"
   exit 1
 fi
@@ -97,7 +97,7 @@ TARGET=""
 PR_NUMBER=""
 
 for arg in "$ARG1" "$ARG2"; do
-  [[ -z "$arg" ]] && continue
+  [ -z "$arg" ] && continue
 
   # Expand tilde for home directory paths
   arg="${arg/#\~/$HOME}"
@@ -105,7 +105,7 @@ for arg in "$ARG1" "$ARG2"; do
   # Check if it's a PR number (PR-1234 or pr-1234)
   case "$arg" in
     [Pp][Rr]-[0-9]*)
-      if [[ -n "$TARGET" ]]; then
+      if [ -n "$TARGET" ]; then
         echo "ERROR: Multiple targets specified"
         exit 1
       fi
@@ -114,7 +114,7 @@ for arg in "$ARG1" "$ARG2"; do
       ;;
     /*|./*|../*)
       # Starts with /, ./, or ../ - it's a path
-      if [[ -n "$REPO" ]]; then
+      if [ -n "$REPO" ]; then
         echo "ERROR: Multiple repositories specified"
         exit 1
       fi
@@ -122,15 +122,15 @@ for arg in "$ARG1" "$ARG2"; do
       ;;
     *)
       # Check if it's an existing directory (repo)
-      if [[ -d "$arg" ]]; then
-        if [[ -n "$REPO" ]]; then
+      if [ -d "$arg" ]; then
+        if [ -n "$REPO" ]; then
           echo "ERROR: Multiple repositories specified"
           exit 1
         fi
         REPO="$arg"
       else
         # Otherwise it's a branch
-        if [[ -n "$TARGET" ]]; then
+        if [ -n "$TARGET" ]; then
           echo "ERROR: Multiple targets specified"
           exit 1
         fi
@@ -164,19 +164,19 @@ if [ "$REPO" != "." ]; then
 fi
 
 # Determine base branch
-if [[ -n "$PR_NUMBER" ]]; then
+if [ -n "$PR_NUMBER" ]; then
   # Get base branch from PR
   BASE_BRANCH=$(gh pr view "$PR_NUMBER" --json baseRefName --jq '.baseRefName' 2>/dev/null)
-  if [[ -z "$BASE_BRANCH" ]]; then
+  if [ -z "$BASE_BRANCH" ]; then
     echo "ERROR: Could not get base branch for PR #$PR_NUMBER"
     exit 1
   fi
   echo "Target: PR #$PR_NUMBER (base: $BASE_BRANCH)"
 else
   # Use specified branch or current branch
-  if [[ -z "$TARGET" ]]; then
+  if [ -z "$TARGET" ]; then
     BASE_BRANCH=$(git branch --show-current 2>/dev/null)
-    if [[ -z "$BASE_BRANCH" ]]; then
+    if [ -z "$BASE_BRANCH" ]; then
       echo "ERROR: Not on a branch (detached HEAD). Specify branch or PR explicitly."
       exit 1
     fi
@@ -198,7 +198,7 @@ fi
 
 # Save original branch/commit for cleanup
 ORIGINAL_REF=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
-if [[ "$ORIGINAL_REF" = "HEAD" ]]; then
+if [ "$ORIGINAL_REF" = "HEAD" ]; then
   ORIGINAL_REF=$(git rev-parse HEAD)
 fi
 echo "$ORIGINAL_REF" > /tmp/konflux-original-ref.txt
@@ -237,7 +237,7 @@ echo ""
 echo "=== Querying Konflux Snapshots ==="
 
 # Build snapshot query based on target type
-if [[ -n "$PR_NUMBER" ]]; then
+if [ -n "$PR_NUMBER" ]; then
   # Query by PR number
   oc get snapshots -n submariner-tenant \
     -l "pac.test.appstudio.openshift.io/pull-request=${PR_NUMBER}" \
@@ -255,8 +255,8 @@ fi
 # Get most recent snapshot (last in sorted list)
 SNAPSHOT=$(jq -r '.items[-1].metadata.name' /tmp/snapshots.json 2>/dev/null)
 
-if [[ -z "$SNAPSHOT" ]] || [[ "$SNAPSHOT" = "null" ]]; then
-  if [[ -n "$PR_NUMBER" ]]; then
+if [ -z "$SNAPSHOT" ] || [ "$SNAPSHOT" = "null" ]; then
+  if [ -n "$PR_NUMBER" ]; then
     echo "ERROR: No snapshots found for PR #$PR_NUMBER"
   else
     echo "ERROR: No snapshots found for branch: $BASE_BRANCH"
@@ -281,7 +281,7 @@ TEST_DETAILS=$(jq -r '.[] | "\(.scenario): \(.status) - \(.details)"' /tmp/test-
 OVERALL_STATUS=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant \
   -o jsonpath='{.status.conditions[?(@.type=="AppStudioTestSucceeded")].message}' 2>/dev/null)
 
-if [[ -z "$TEST_PLR" ]]; then
+if [ -z "$TEST_PLR" ]; then
   echo "ERROR: No test pipeline run found for snapshot $SNAPSHOT"
   echo "The snapshot exists but has no test execution data."
   echo "This may indicate:"
@@ -327,7 +327,7 @@ echo ""
 VERIFY_APP=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant \
   -o jsonpath='{.spec.application}' 2>/dev/null)
 
-if [[ -z "$VERIFY_APP" ]]; then
+if [ -z "$VERIFY_APP" ]; then
   echo "ERROR: Could not extract application name from snapshot $SNAPSHOT"
   exit 1
 fi
@@ -351,7 +351,7 @@ while IFS= read -r log; do
 done < <(find ~/Downloads -maxdepth 1 -name 'submariner-enterprise-*.log' -type f -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null)
 
 # Download if needed
-if [[ -z "$LOG_FILE" ]]; then
+if [ -z "$LOG_FILE" ]; then
   echo "Download EC log from:"
   echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
   echo ""
@@ -364,7 +364,7 @@ if [[ -z "$LOG_FILE" ]]; then
   echo ""
 
   LOG_FILE=$(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null | head -1)
-  if [[ -z "$LOG_FILE" ]]; then
+  if [ -z "$LOG_FILE" ]; then
     echo "ERROR: No EC log found matching pattern: ~/Downloads/submariner-enterprise-*.log"
     exit 1
   fi
@@ -406,7 +406,7 @@ for component in $REPO_COMPONENTS; do
   WARNINGS=$(grep -A 2 "Name: ${component}$" /tmp/ec-report.txt 2>/dev/null | grep -c "Warning")
   VIOLATIONS=$(grep -A 2 "Name: ${component}$" /tmp/ec-report.txt 2>/dev/null | grep -c "Violation")
 
-  if [[ "$VIOLATIONS" -gt 0 ]] || [[ "$WARNINGS" -gt 0 ]]; then
+  if [ "$VIOLATIONS" -gt 0 ] || [ "$WARNINGS" -gt 0 ]; then
     echo "  $component: $VIOLATIONS violations, $WARNINGS warnings"
   else
     echo "  $component: Clean ✓"
@@ -416,7 +416,7 @@ echo ""
 
 # Show tasks mentioned
 FAILING_TASKS=$(grep "Term:" /tmp/ec-report.txt 2>/dev/null | awk '{print $2}' | sort -u)
-if [[ -n "$FAILING_TASKS" ]]; then
+if [ -n "$FAILING_TASKS" ]; then
   echo "Tasks mentioned in issues:"
   echo "$FAILING_TASKS"
 fi
@@ -442,7 +442,7 @@ echo "=== Checking Konflux Bot PRs ==="
 BOT_PRS=$(gh pr list --base "$BASE_BRANCH" --state open --json number,title,url,author \
   --jq '.[] | select(.author.login? // "" | startswith("app/red-hat-konflux")) | "\(.number): \(.title) - \(.url)"')
 
-if [[ -n "$BOT_PRS" ]]; then
+if [ -n "$BOT_PRS" ]; then
   echo "Found bot PR(s):"
   echo "$BOT_PRS"
   echo ""
@@ -451,7 +451,7 @@ if [[ -n "$BOT_PRS" ]]; then
 
   read -p "Continue creating fix PR? [y/N] " -n 1 -r
   echo
-  if ! [[ "$REPLY" = "y" ]] && ! [[ "$REPLY" = "Y" ]]; then
+  if ! [ "$REPLY" = "y" ] && ! [ "$REPLY" = "Y" ]; then
     echo "Review and merge bot PR(s) as needed. Re-run skill if issues remain."
     exit 0
   fi
@@ -481,7 +481,7 @@ FIX_BRANCH="fix-${VERSION}-konflux-${DATE}"
 # Add suffix if branch exists (-v2, -v3, etc.)
 SUFFIX=""
 while git show-ref --verify --quiet refs/heads/"${FIX_BRANCH}${SUFFIX}"; do
-  if [[ -z "$SUFFIX" ]]; then
+  if [ -z "$SUFFIX" ]; then
     SUFFIX="-v2"
   else
     NUM=${SUFFIX#-v}
@@ -519,7 +519,7 @@ echo ""
 # Get list of tasks to check (from EC report or all tasks in .tekton files)
 FAILING_TASKS=$(cat /tmp/konflux-failing-tasks.txt 2>/dev/null)
 
-if [[ -z "$FAILING_TASKS" ]]; then
+if [ -z "$FAILING_TASKS" ]; then
   echo "No specific failing tasks identified. Checking all tasks in .tekton files..."
   # Extract all task references from .tekton files
   FAILING_TASKS=$(grep -h "quay.io/konflux-ci/tekton-catalog/task-" .tekton/*.yaml | \
@@ -534,7 +534,7 @@ for TASK in $FAILING_TASKS; do
   CURRENT_VERSION=$(grep "task-${TASK}:" .tekton/*.yaml 2>/dev/null | head -1 | \
     sed 's/.*task-[^:]*:\([0-9.]*\).*/\1/')
 
-  if [[ -z "$CURRENT_VERSION" ]]; then
+  if [ -z "$CURRENT_VERSION" ]; then
     echo "  $TASK: not found in .tekton files (skipping)"
     continue
   fi
@@ -546,13 +546,13 @@ for TASK in $FAILING_TASKS; do
     sort -Vu | \
     tail -1)
 
-  if [[ -z "$LATEST_VERSION" ]]; then
+  if [ -z "$LATEST_VERSION" ]; then
     echo "  $TASK: could not query latest version (API error)"
     continue
   fi
 
   # Compare versions (simple string comparison for major.minor)
-  if ! [[ "$CURRENT_VERSION" = "$LATEST_VERSION" ]]; then
+  if ! [ "$CURRENT_VERSION" = "$LATEST_VERSION" ]; then
     echo "  $TASK: $CURRENT_VERSION → $LATEST_VERSION (update needed)"
     TASK_UPDATES["$TASK"]="$CURRENT_VERSION → $LATEST_VERSION"
 
@@ -589,7 +589,7 @@ echo ""
 echo "Downloading pipeline patcher..."
 SCRIPT=$(curl -sL "https://raw.githubusercontent.com/simonbaird/konflux-pipeline-patcher/${PATCHER_SHA}/pipeline-patcher" 2>/dev/null)
 
-if [[ -z "$SCRIPT" ]]; then
+if [ -z "$SCRIPT" ]; then
   echo "ERROR: Failed to download pipeline patcher script"
   exit 1
 fi
@@ -597,7 +597,7 @@ fi
 # Verify checksum for security
 ACTUAL_SHA256=$(echo "$SCRIPT" | sha256sum | cut -d' ' -f1)
 
-if ! [[ "$ACTUAL_SHA256" = "$EXPECTED_SHA256" ]]; then
+if ! [ "$ACTUAL_SHA256" = "$EXPECTED_SHA256" ]; then
   echo "ERROR: Pipeline patcher checksum mismatch!"
   echo "Expected: $EXPECTED_SHA256"
   echo "Actual:   $ACTUAL_SHA256"
@@ -633,7 +633,7 @@ echo ""
 
 # Verify expected files are staged
 STAGED_FILES=$(git diff --staged --name-only)
-if [[ -z "$STAGED_FILES" ]]; then
+if [ -z "$STAGED_FILES" ]; then
   echo "WARNING: No changes to commit. Task refs may already be up to date."
   echo "Check EC report to see if violations are due to other issues."
   echo ""
@@ -676,7 +676,7 @@ echo ""
 CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
 
 # Count commits (guard against empty BASE_BRANCH)
-if [[ -n "$BASE_BRANCH" ]]; then
+if [ -n "$BASE_BRANCH" ]; then
   COMMIT_COUNT=$(git log "origin/${BASE_BRANCH}"..HEAD --oneline 2>/dev/null | wc -l)
 else
   COMMIT_COUNT=0
@@ -686,7 +686,7 @@ FORK_REMOTE=$(git remote -v | awk '!/submariner-io/ && /\(push\)/ { print $1; ex
 # Extract GitHub username from fork URL (handles both SSH and HTTPS formats)
 FORK_USER=$(git remote get-url "${FORK_REMOTE}" 2>/dev/null | sed -E 's#.*github.com[:/]+([^/]+)/.*#\1#')
 
-if [[ -z "$FORK_REMOTE" ]] || [[ -z "$FORK_USER" ]]; then
+if [ -z "$FORK_REMOTE" ] || [ -z "$FORK_USER" ]; then
   REPO_NAME=$(basename "$(pwd)")
   echo "WARNING: Could not detect fork remote. You may need to add your fork as a remote."
   echo "Example: git remote add fork git@github.com:YOUR_USERNAME/${REPO_NAME}.git"
@@ -696,7 +696,7 @@ if [[ -z "$FORK_REMOTE" ]] || [[ -z "$FORK_USER" ]]; then
 fi
 
 # Generate PR body (use first line of commit message for single commit)
-if [[ "$COMMIT_COUNT" -eq 1 ]]; then
+if [ "$COMMIT_COUNT" -eq 1 ]; then
   PR_BODY=$(git log -1 --format=%B | head -1)
 else
   PR_BODY="See commit messages for details."
@@ -732,7 +732,7 @@ echo ""
 read -p "Have you created the PR? [y/N] " -n 1 -r
 echo
 
-if ! [[ "$REPLY" = "y" ]] && ! [[ "$REPLY" = "Y" ]]; then
+if ! [ "$REPLY" = "y" ] && ! [ "$REPLY" = "Y" ]; then
   echo "Verification skipped. Run /konflux-ci-fix again later to verify."
   exit 0
 fi
@@ -742,7 +742,7 @@ BASE_BRANCH=$(cat /tmp/konflux-base-branch.txt 2>/dev/null)
 CURRENT_BRANCH=$(cat /tmp/konflux-fix-branch.txt 2>/dev/null)
 
 # Fallback if /tmp cleared (rare)
-if [[ -z "$CURRENT_BRANCH" ]]; then
+if [ -z "$CURRENT_BRANCH" ]; then
   CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
 fi
 
@@ -750,7 +750,7 @@ fi
 PR_NUMBER=$(gh pr list --head "$CURRENT_BRANCH" --base "$BASE_BRANCH" \
   --json number --jq '.[0].number' 2>/dev/null)
 
-if [[ -z "$PR_NUMBER" ]]; then
+if [ -z "$PR_NUMBER" ]; then
   echo "ERROR: Could not find PR for branch $CURRENT_BRANCH"
   echo "Make sure you've created the PR first."
   exit 1
@@ -765,7 +765,7 @@ ATTEMPT=0
 SNAPSHOT=""
 
 echo "Waiting for new snapshot..."
-while [[ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ]]; do
+while [ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ]; do
   oc get snapshots -n submariner-tenant \
     -l "pac.test.appstudio.openshift.io/pull-request=${PR_NUMBER}" \
     --sort-by=.metadata.creationTimestamp \
@@ -773,12 +773,12 @@ while [[ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ]]; do
 
   SNAPSHOT=$(jq -r '.items[-1].metadata.name' /tmp/snapshots-verify.json 2>/dev/null)
 
-  if [[ -n "$SNAPSHOT" ]] && ! [[ "$SNAPSHOT" = "null" ]]; then
+  if [ -n "$SNAPSHOT" ] && ! [ "$SNAPSHOT" = "null" ]; then
     # Check if build is complete
     OVERALL_STATUS=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant \
       -o jsonpath='{.status.conditions[?(@.type=="AppStudioTestSucceeded")].status}' 2>/dev/null)
 
-    if [[ "$OVERALL_STATUS" = "True" ]] || [[ "$OVERALL_STATUS" = "False" ]]; then
+    if [ "$OVERALL_STATUS" = "True" ] || [ "$OVERALL_STATUS" = "False" ]; then
       echo "Build complete!"
       break
     fi
@@ -789,7 +789,7 @@ while [[ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ]]; do
   sleep 30
 done
 
-if [[ -z "$SNAPSHOT" ]] || [[ "$SNAPSHOT" = "null" ]]; then
+if [ -z "$SNAPSHOT" ] || [ "$SNAPSHOT" = "null" ]; then
   echo ""
   echo "No snapshot found after waiting."
   echo "Build may not have started yet. Try again later."
@@ -809,7 +809,7 @@ echo "Status: $OVERALL_STATUS"
 BUILD_LOGS=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant \
   -o jsonpath='{.metadata.annotations.pac\.test\.appstudio\.openshift\.io/log-url}' 2>/dev/null)
 COMPONENT=$(echo "$BUILD_LOGS" | grep -oP '(?<=/pipelinerun/)[^/]+-on-(pull-request|push)' | sed 's/-on-.*//' 2>/dev/null)
-if [[ -n "$COMPONENT" ]]; then
+if [ -n "$COMPONENT" ]; then
   echo "Component built: $COMPONENT"
 fi
 echo ""
@@ -821,7 +821,7 @@ oc get snapshot "$SNAPSHOT" -n submariner-tenant \
 
 TEST_PLR=$(jq -r '.[].testPipelineRunName' /tmp/test-status-verify.json 2>/dev/null)
 
-if [[ -z "$TEST_PLR" ]]; then
+if [ -z "$TEST_PLR" ]; then
   echo "WARNING: No test pipeline run found for new snapshot $SNAPSHOT"
   echo "Cannot provide test logs URL. Skipping EC log verification."
   exit 0
@@ -841,7 +841,7 @@ echo ""
 
 # Analyze new EC log
 NEW_LOG_FILE=$(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null | head -1)
-if [[ -z "$NEW_LOG_FILE" ]]; then
+if [ -z "$NEW_LOG_FILE" ]; then
   echo "WARNING: No new EC log found. Skipping comparison."
   exit 0
 fi
@@ -873,13 +873,13 @@ while IFS= read -r component; do
   TOTAL_BEFORE=$((V_BEFORE + W_BEFORE))
   TOTAL_AFTER=$((V_AFTER + W_AFTER))
 
-  if [[ "$TOTAL_AFTER" -eq 0 ]] && [[ "$TOTAL_BEFORE" -eq 0 ]]; then
+  if [ "$TOTAL_AFTER" -eq 0 ] && [ "$TOTAL_BEFORE" -eq 0 ]; then
     echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w (clean)"
-  elif [[ "$TOTAL_AFTER" -eq 0 ]]; then
+  elif [ "$TOTAL_AFTER" -eq 0 ]; then
     echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w ✓ (fixed)"
-  elif [[ "$TOTAL_AFTER" -lt "$TOTAL_BEFORE" ]]; then
+  elif [ "$TOTAL_AFTER" -lt "$TOTAL_BEFORE" ]; then
     echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w ✓ (improved)"
-  elif [[ "$TOTAL_AFTER" -eq "$TOTAL_BEFORE" ]]; then
+  elif [ "$TOTAL_AFTER" -eq "$TOTAL_BEFORE" ]; then
     echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w (unchanged)"
   else
     echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w ✗ (worse)"
