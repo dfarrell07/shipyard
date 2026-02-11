@@ -49,10 +49,14 @@ if [[ ${#MISSING_TOOLS[@]} -gt 0 ]]; then
   echo "ERROR: Missing required tools: ${MISSING_TOOLS[*]}"
   echo ""
   echo "Installation instructions:"
-  [[ " ${MISSING_TOOLS[*]} " =~ " gh " ]] && echo "  gh: https://cli.github.com/manual/installation"
-  [[ " ${MISSING_TOOLS[*]} " =~ " oc " ]] && echo "  oc: https://docs.openshift.com/container-platform/latest/cli_reference/openshift_cli/getting-started-cli.html"
-  [[ " ${MISSING_TOOLS[*]} " =~ " jq " ]] && echo "  jq: https://jqlang.github.io/jq/download/"
-  [[ " ${MISSING_TOOLS[*]} " =~ " curl " ]] && echo "  curl: included in most systems"
+  for tool in "${MISSING_TOOLS[@]}"; do
+    case "$tool" in
+      gh) echo "  gh: https://cli.github.com/manual/installation" ;;
+      oc) echo "  oc: https://docs.openshift.com/container-platform/latest/cli_reference/openshift_cli/getting-started-cli.html" ;;
+      jq) echo "  jq: https://jqlang.github.io/jq/download/" ;;
+      curl) echo "  curl: included in most systems" ;;
+    esac
+  done
   exit 1
 fi
 
@@ -182,10 +186,12 @@ else
   fi
 
   # Normalize short version to full branch name (0.22 → release-0.22)
-  if [[ "$BASE_BRANCH" =~ ^[0-9]+\.[0-9]+$ ]]; then
-    BASE_BRANCH="release-${BASE_BRANCH}"
-    echo "Normalized to branch: $BASE_BRANCH"
-  fi
+  case "$BASE_BRANCH" in
+    [0-9].[0-9]|[0-9].[0-9][0-9]|[0-9][0-9].[0-9]|[0-9][0-9].[0-9][0-9])
+      BASE_BRANCH="release-${BASE_BRANCH}"
+      echo "Normalized to branch: $BASE_BRANCH"
+      ;;
+  esac
 
   echo "Target: branch $BASE_BRANCH"
 fi
