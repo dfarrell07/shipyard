@@ -58,17 +58,17 @@ if [[ ${#MISSING_TOOLS[@]} -gt 0 ]]; then
 fi
 
 # Check authentication
-if ! gh auth status &>/dev/null; then
+gh auth status &>/dev/null || {
   echo "ERROR: Not authenticated with GitHub"
   echo "Run: gh auth login"
   exit 1
-fi
+}
 
-if ! oc whoami &>/dev/null; then
+oc whoami &>/dev/null || {
   echo "ERROR: Not authenticated with Konflux cluster"
   echo "Run: oc login --web https://api.kflux-prd-rh02.0fk9.p1.openshiftapps.com:6443/"
   exit 1
-fi
+}
 
 echo "Prerequisites verified: gh, oc, jq, curl"
 ```
@@ -120,15 +120,15 @@ done
 REPO="${REPO:-.}"
 
 # Validate repo exists and is git repo
-if [[ ! -d "$REPO" ]]; then
+[[ -d "$REPO" ]] || {
   echo "ERROR: Repository not found: $REPO"
   exit 1
-fi
+}
 
-if ! git -C "$REPO" rev-parse --git-dir &>/dev/null; then
+git -C "$REPO" rev-parse --git-dir &>/dev/null || {
   echo "ERROR: Not a git repository: $REPO"
   exit 1
-fi
+}
 
 # Change to repository directory
 if [[ "$REPO" != "." ]]; then
@@ -182,18 +182,18 @@ echo "$BASE_BRANCH" > /tmp/konflux-base-branch.txt
 echo "${PR_NUMBER:-}" > /tmp/konflux-pr-number.txt
 
 # Fetch to ensure we have latest remote refs
-if ! git fetch 2>/dev/null; then
+git fetch 2>/dev/null || {
   echo "WARNING: git fetch failed. Continuing with cached remote state."
-fi
+}
 
 # Verify .tekton directory exists on target branch
-if ! git ls-tree -d "origin/$BASE_BRANCH" .tekton &>/dev/null; then
+git ls-tree -d "origin/$BASE_BRANCH" .tekton &>/dev/null || {
   echo "ERROR: No .tekton directory found on $BASE_BRANCH"
   echo "This branch doesn't appear to have Konflux CI configured."
   echo ""
   echo "Note: .tekton files must exist on the target branch, not necessarily on your current branch."
   exit 1
-fi
+}
 ```
 
 ---
@@ -299,13 +299,7 @@ elif [[ -z "$APP" ]]; then
   echo "Log: $LOG_FILE"
   echo "(Could not determine application name from snapshot)"
   LOG_FILE=""
-elif ! grep -q "$APP" "$LOG_FILE" 2>/dev/null; then
-  # Log exists but doesn't contain the application name
-  echo "Found EC log but it doesn't match snapshot"
-  echo "Log: $LOG_FILE"
-  echo "Expected application: $APP"
-  LOG_FILE=""
-else
+elif grep -q "$APP" "$LOG_FILE" 2>/dev/null; then
   # Log exists and matches - offer to use it
   echo "Found existing EC log: $LOG_FILE"
   echo "Log appears to match snapshot (contains $APP)"
@@ -317,6 +311,12 @@ else
   else
     LOG_VERIFIED=true
   fi
+else
+  # Log exists but doesn't contain the application name
+  echo "Found EC log but it doesn't match snapshot"
+  echo "Log: $LOG_FILE"
+  echo "Expected application: $APP"
+  LOG_FILE=""
 fi
 
 # If no suitable log, prompt for download
@@ -343,10 +343,10 @@ echo "Using EC log: $LOG_FILE"
 
 # Verify downloaded log matches snapshot (skip if already verified above)
 if [[ -n "$APP" ]] && [[ "$LOG_VERIFIED" != "true" ]]; then
-  if ! grep -q "$APP" "$LOG_FILE" 2>/dev/null; then
+  grep -q "$APP" "$LOG_FILE" 2>/dev/null || {
     echo "WARNING: Log may not match snapshot (application name not found)"
     echo "Continuing anyway..."
-  fi
+  }
 fi
 
 # Extract report section (between "Success:" and "DEBUG OUTPUT")
@@ -462,7 +462,12 @@ if [[ -n "$BOT_PRS" ]]; then
   echo ""
   read -p "Do you want to merge the bot $PR_TEXT instead? [Y/n] " -n 1 -r
   echo
-  if [[ ! $REPLY =~ ^[Nn]$ ]]; then
+  if [[ $REPLY =~ ^[Nn]$ ]]; then
+    echo ""
+    echo "Continuing with creating your own fix..."
+    echo "NOTE: This will create a PR that may conflict with the bot $PR_TEXT."
+    echo ""
+  else
     echo ""
     echo "Exiting so you can review and merge the bot $PR_TEXT."
     echo ""
@@ -472,10 +477,6 @@ if [[ -n "$BOT_PRS" ]]; then
     echo "After merging, re-run this skill to verify the fix."
     exit 0
   fi
-  echo ""
-  echo "Continuing with creating your own fix..."
-  echo "NOTE: This will create a PR that may conflict with the bot $PR_TEXT."
-  echo ""
 fi
 ```
 
@@ -512,11 +513,11 @@ done
 FIX_BRANCH_FULL="${FIX_BRANCH}${SUFFIX}"
 
 # Create branch from origin
-if ! git checkout -b "$FIX_BRANCH_FULL" "origin/$BASE_BRANCH" 2>/dev/null; then
+git checkout -b "$FIX_BRANCH_FULL" "origin/$BASE_BRANCH" 2>/dev/null || {
   echo "ERROR: Could not create fix branch from origin/$BASE_BRANCH"
   echo "Branch may not exist remotely."
   exit 1
-fi
+}
 
 echo "Created fix branch: $FIX_BRANCH_FULL"
 echo ""
@@ -668,11 +669,11 @@ if [[ -z "$STAGED_FILES" ]]; then
   exit 0
 fi
 
-if ! echo "$STAGED_FILES" | grep -q "^.tekton/"; then
+echo "$STAGED_FILES" | grep -q "^.tekton/" || {
   echo "WARNING: Staged changes include files outside .tekton/ directory"
   echo "This is unexpected. Review changes carefully."
   echo ""
-fi
+}
 
 # Create commit with standard message
 git commit -s -m "Update Tekton task refs to latest versions"
@@ -756,7 +757,10 @@ echo ""
 read -p "Have you created the PR? [y/N] " -n 1 -r
 echo
 
-if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+if [[ $REPLY =~ ^[Yy]$ ]]; then
+  # Continue with verification
+  :
+else
   echo "Verification skipped. Run /konflux-ci-fix again later to verify."
   exit 0
 fi
