@@ -253,6 +253,15 @@ TEST_DETAILS=$(jq -r '.[] | "\(.scenario): \(.status) - \(.details)"' /tmp/test-
 OVERALL_STATUS=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant \
   -o jsonpath='{.status.conditions[?(@.type=="AppStudioTestSucceeded")].message}' 2>/dev/null)
 
+if [[ -z "$TEST_PLR" ]]; then
+  echo "ERROR: No test pipeline run found for snapshot $SNAPSHOT"
+  echo "The snapshot exists but has no test execution data."
+  echo "This may indicate:"
+  echo "  - Tests haven't started yet (try again later)"
+  echo "  - Snapshot annotation is missing test status"
+  exit 1
+fi
+
 # Save snapshot name and test pipeline run for later steps
 echo "$SNAPSHOT" > /tmp/konflux-snapshot-name.txt
 echo "$TEST_PLR" > /tmp/konflux-test-plr.txt
@@ -363,18 +372,23 @@ REPO_COMPONENTS=$(git ls-tree --name-only "origin/$BASE_BRANCH" .tekton/ 2>/dev/
   grep -- '-pull-request\.yaml$' | \
   sed 's|.tekton/\(.*\)-pull-request\.yaml|\1|')
 
-echo "Components in this repo:"
-for component in $REPO_COMPONENTS; do
-  WARNINGS=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report.txt 2>/dev/null | grep -c "Warning" || echo "0")
-  VIOLATIONS=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report.txt 2>/dev/null | grep -c "Violation" || echo "0")
+if [[ -z "$REPO_COMPONENTS" ]]; then
+  echo "Components in this repo: (none found)"
+  echo ""
+else
+  echo "Components in this repo:"
+  for component in $REPO_COMPONENTS; do
+    WARNINGS=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report.txt 2>/dev/null | grep -c "Warning" || echo "0")
+    VIOLATIONS=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report.txt 2>/dev/null | grep -c "Violation" || echo "0")
 
-  if [[ $VIOLATIONS -gt 0 ]] || [[ $WARNINGS -gt 0 ]]; then
-    echo "  $component: $VIOLATIONS violations, $WARNINGS warnings"
-  else
-    echo "  $component: Clean ✓"
-  fi
-done
-echo ""
+    if [[ $VIOLATIONS -gt 0 ]] || [[ $WARNINGS -gt 0 ]]; then
+      echo "  $component: $VIOLATIONS violations, $WARNINGS warnings"
+    else
+      echo "  $component: Clean ✓"
+    fi
+  done
+  echo ""
+fi
 
 # Show tasks mentioned
 FAILING_TASKS=$(grep "Term:" /tmp/ec-report.txt 2>/dev/null | awk '{print $2}' | sort -u)
@@ -484,8 +498,16 @@ FAILING_TASKS=$(cat /tmp/konflux-failing-tasks.txt 2>/dev/null)
 if [[ -z "$FAILING_TASKS" ]]; then
   echo "No specific failing tasks identified. Checking all tasks in .tekton files..."
   # Extract all task references from .tekton files
-  FAILING_TASKS=$(grep -h "quay.io/konflux-ci/tekton-catalog/task-" .tekton/*.yaml | \
+  FAILING_TASKS=$(grep -h "quay.io/konflux-ci/tekton-catalog/task-" .tekton/*.yaml 2>/dev/null | \
     sed 's/.*task-\([^:]*\):.*/\1/' | sort -u)
+
+  if [[ -z "$FAILING_TASKS" ]]; then
+    echo "WARNING: No Konflux task references found in .tekton files."
+    echo "Nothing to update. This may indicate:"
+    echo "  - .tekton files don't use standard Konflux tasks"
+    echo "  - Files are malformed or use different task format"
+    echo ""
+  fi
 fi
 
 # Track which tasks need updates
@@ -782,6 +804,13 @@ oc get snapshot "$SNAPSHOT" -n submariner-tenant \
   > /tmp/test-status-verify.json 2>/dev/null
 
 TEST_PLR=$(jq -r '.[].testPipelineRunName' /tmp/test-status-verify.json 2>/dev/null)
+
+if [[ -z "$TEST_PLR" ]]; then
+  echo "WARNING: No test pipeline run found for new snapshot $SNAPSHOT"
+  echo "Cannot provide test logs URL. Skipping EC log verification."
+  exit 0
+fi
+
 echo "Test logs: https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
 echo ""
 
