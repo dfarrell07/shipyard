@@ -328,7 +328,7 @@ fi
 
 # Find existing log matching this application
 LOG_FILE=""
-while IFS= read -r -d '' log; do
+while IFS= read -r log; do
   if grep -q "\"application\":[[:space:]]*\"$VERIFY_APP\"" "$log" 2>/dev/null; then
     LOG_FILE="$log"
     echo "Found EC log for $VERIFY_APP ✓"
@@ -340,7 +340,7 @@ while IFS= read -r -d '' log; do
       break
     fi
   fi
-done < <(find ~/Downloads -maxdepth 1 -name 'submariner-enterprise-*.log' -type f -print0 | xargs -0 ls -t)
+done < <(find ~/Downloads -maxdepth 1 -name 'submariner-enterprise-*.log' -type f -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null)
 
 # Download if needed
 if [[ -z "$LOG_FILE" ]]; then
