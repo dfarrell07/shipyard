@@ -228,7 +228,11 @@ fi
 SNAPSHOT=$(jq -r '.items[-1].metadata.name' /tmp/snapshots.json 2>/dev/null)
 
 if [[ -z "$SNAPSHOT" ]] || [[ "$SNAPSHOT" == "null" ]]; then
-  echo "ERROR: No snapshots found for target: $TARGET"
+  if [[ -n "$PR_NUMBER" ]]; then
+    echo "ERROR: No snapshots found for PR #$PR_NUMBER"
+  else
+    echo "ERROR: No snapshots found for branch: $BASE_BRANCH"
+  fi
   echo "Possible causes:"
   echo "  - No builds have run yet"
   echo "  - Wrong branch name (check branch exists and has Konflux config)"
@@ -710,7 +714,7 @@ MAX_ATTEMPTS=20
 ATTEMPT=0
 SNAPSHOT=""
 
-echo "Waiting for new snapshot (this may take a few minutes)..."
+echo "Waiting for new snapshot..."
 while [[ $ATTEMPT -lt $MAX_ATTEMPTS ]]; do
   oc get snapshots -n submariner-tenant \
     -l "pac.test.appstudio.openshift.io/pull-request=${PR_NUMBER}" \
@@ -799,23 +803,28 @@ echo "New EC status:"
 head -3 /tmp/ec-report-new.txt
 echo ""
 
-# Compare violation counts per component
-echo "Component violation comparison (before → after):"
+# Compare violations and warnings per component
+echo "Component comparison (before → after):"
 # Use git ls-tree to handle case where we might not be on fix branch
 for component in $(git ls-tree --name-only "origin/$BASE_BRANCH" .tekton/ 2>/dev/null | \
   grep -- '-pull-request\.yaml$' | \
   sed 's|.tekton/\(.*\)-pull-request\.yaml|\1|'); do
-  BEFORE=$(grep -A 2 "Name: ${component}\$" /tmp/konflux-ec-report-before.txt 2>/dev/null | grep -c "Violation" || echo "0")
-  AFTER=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report-new.txt 2>/dev/null | grep -c "Violation" || echo "0")
+  V_BEFORE=$(grep -A 2 "Name: ${component}\$" /tmp/konflux-ec-report-before.txt 2>/dev/null | grep -c "Violation" || echo "0")
+  V_AFTER=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report-new.txt 2>/dev/null | grep -c "Violation" || echo "0")
+  W_BEFORE=$(grep -A 2 "Name: ${component}\$" /tmp/konflux-ec-report-before.txt 2>/dev/null | grep -c "Warning" || echo "0")
+  W_AFTER=$(grep -A 2 "Name: ${component}\$" /tmp/ec-report-new.txt 2>/dev/null | grep -c "Warning" || echo "0")
 
-  if [[ $AFTER -lt $BEFORE ]]; then
-    echo "  $component: $BEFORE → $AFTER ✓ (improved)"
-  elif [[ $AFTER -eq $BEFORE ]] && [[ $AFTER -eq 0 ]]; then
-    echo "  $component: $BEFORE → $AFTER (clean)"
-  elif [[ $AFTER -eq $BEFORE ]]; then
-    echo "  $component: $BEFORE → $AFTER (unchanged)"
+  TOTAL_BEFORE=$((V_BEFORE + W_BEFORE))
+  TOTAL_AFTER=$((V_AFTER + W_AFTER))
+
+  if [[ $TOTAL_AFTER -lt $TOTAL_BEFORE ]]; then
+    echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w ✓ (improved)"
+  elif [[ $TOTAL_AFTER -eq 0 ]]; then
+    echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w (clean)"
+  elif [[ $TOTAL_AFTER -eq $TOTAL_BEFORE ]]; then
+    echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w (unchanged)"
   else
-    echo "  $component: $BEFORE → $AFTER ✗ (worse)"
+    echo "  $component: ${V_BEFORE}v+${W_BEFORE}w → ${V_AFTER}v+${W_AFTER}w ✗ (worse)"
   fi
 done
 echo ""
