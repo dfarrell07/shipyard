@@ -57,6 +57,15 @@ if [ "${#MISSING_TOOLS[@]}" -gt 0 ]; then
   exit 1
 fi
 
+if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
+  echo "ERROR: bash 4.0+ required (current: $BASH_VERSION)"
+  echo "This script uses associative arrays (declare -A) which require bash 4.0+."
+  echo ""
+  echo "macOS users: brew install bash"
+  echo "Then ensure the new bash is in your PATH before /bin/bash"
+  exit 1
+fi
+
 if ! gh auth status &>/dev/null; then
   echo "ERROR: Not authenticated with GitHub"
   echo "Run: gh auth login"
@@ -69,7 +78,7 @@ if ! oc whoami &>/dev/null; then
   exit 1
 fi
 
-echo "Prerequisites verified: gh, oc, jq, curl, sha256sum/shasum"
+echo "Prerequisites verified: bash ${BASH_VERSION}, gh, oc, jq, curl, sha256sum/shasum"
 ```
 
 ---
