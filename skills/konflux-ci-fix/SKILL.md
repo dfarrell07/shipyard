@@ -39,6 +39,7 @@ command -v gh &>/dev/null || MISSING_TOOLS+=("gh")
 command -v oc &>/dev/null || MISSING_TOOLS+=("oc")
 command -v jq &>/dev/null || MISSING_TOOLS+=("jq")
 command -v curl &>/dev/null || MISSING_TOOLS+=("curl")
+command -v sha256sum &>/dev/null || command -v shasum &>/dev/null || MISSING_TOOLS+=("sha256sum")
 
 if [ "${#MISSING_TOOLS[@]}" -gt 0 ]; then
   echo "ERROR: Missing required tools: ${MISSING_TOOLS[*]}"
@@ -50,6 +51,7 @@ if [ "${#MISSING_TOOLS[@]}" -gt 0 ]; then
       oc) echo "  oc: https://docs.openshift.com/container-platform/latest/cli_reference/openshift_cli/getting-started-cli.html" ;;
       jq) echo "  jq: https://jqlang.github.io/jq/download/" ;;
       curl) echo "  curl: included in most systems" ;;
+      sha256sum) echo "  sha256sum (Linux) or shasum -a 256 (macOS): included in most systems" ;;
     esac
   done
   exit 1
@@ -67,7 +69,7 @@ if ! oc whoami &>/dev/null; then
   exit 1
 fi
 
-echo "Prerequisites verified: gh, oc, jq, curl"
+echo "Prerequisites verified: gh, oc, jq, curl, sha256sum/shasum"
 ```
 
 ---
@@ -326,7 +328,7 @@ EXPECTED_VERSION=$(extract_version "$VERIFY_APP")
 LOG_FILE=""
 echo "Looking for release-${EXPECTED_VERSION} EC logs in ~/Downloads..."
 while IFS= read -r log; do
-  app_in_log=$(head -50 "$log" 2>/dev/null | grep -oP '"application":\s*"\K[^"]+' | head -1)
+  app_in_log=$(head -50 "$log" 2>/dev/null | sed -nE 's/.*"application"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -1)
 
   # Skip silently if can't read or doesn't match
   [ -z "$app_in_log" ] && continue
@@ -364,7 +366,7 @@ if [ -z "$LOG_FILE" ]; then
 fi
 
 # Verify log matches this application
-app_in_log=$(head -50 "$LOG_FILE" 2>/dev/null | grep -oP '"application":\s*"\K[^"]+' | head -1)
+app_in_log=$(head -50 "$LOG_FILE" 2>/dev/null | sed -nE 's/.*"application"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -1)
 
 if [ -z "$app_in_log" ]; then
   echo ""
@@ -602,7 +604,11 @@ if [ -z "$SCRIPT" ]; then
 fi
 
 # Verify checksum for security
-ACTUAL_SHA256=$(echo "$SCRIPT" | sha256sum | cut -d' ' -f1)
+if command -v sha256sum &>/dev/null; then
+  ACTUAL_SHA256=$(echo "$SCRIPT" | sha256sum | cut -d' ' -f1)
+else
+  ACTUAL_SHA256=$(echo "$SCRIPT" | shasum -a 256 | cut -d' ' -f1)
+fi
 
 if ! [ "$ACTUAL_SHA256" = "$EXPECTED_SHA256" ]; then
   echo "ERROR: Pipeline patcher checksum mismatch!"
@@ -800,7 +806,7 @@ echo "Status: $OVERALL_STATUS"
 # Identify which component triggered this build
 BUILD_LOGS=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant \
   -o jsonpath='{.metadata.annotations.pac\.test\.appstudio\.openshift\.io/log-url}' 2>/dev/null)
-COMPONENT=$(echo "$BUILD_LOGS" | grep -oP '(?<=/pipelinerun/)[^/]+-on-(pull-request|push)' | sed 's/-on-.*//' 2>/dev/null)
+COMPONENT=$(echo "$BUILD_LOGS" | sed -nE 's#.*/pipelinerun/([^/]+)-on-(pull-request|push).*#\1#p' 2>/dev/null)
 if [ -n "$COMPONENT" ]; then
   echo "Component built: $COMPONENT"
 fi
