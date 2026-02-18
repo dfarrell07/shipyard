@@ -269,7 +269,7 @@ oc get snapshot "$SNAPSHOT" -n submariner-tenant \
   -o jsonpath='{.metadata.annotations.test\.appstudio\.openshift\.io/status}' \
   > /tmp/test-status.json 2>/dev/null
 
-TEST_PLR=$(jq -r '.[].testPipelineRunName' /tmp/test-status.json 2>/dev/null)
+TEST_PLR=$(jq -r '.[0].testPipelineRunName' /tmp/test-status.json 2>/dev/null)
 TEST_DETAILS=$(jq -r '.[] | "\(.scenario): \(.status) - \(.details)"' /tmp/test-status.json 2>/dev/null)
 OVERALL_STATUS=$(oc get snapshot "$SNAPSHOT" -n submariner-tenant \
   -o jsonpath='{.status.conditions[?(@.type=="AppStudioTestSucceeded")].message}' 2>/dev/null)
@@ -401,7 +401,7 @@ echo "Using: $(basename "$LOG_FILE") (release-${EXPECTED_VERSION})"
 
 # Extract report section (between "Success:" and "DEBUG OUTPUT")
 sed -n '/^[[:space:]]*Success: /,/^----- DEBUG OUTPUT -----/p' "$LOG_FILE" > /tmp/ec-report-full.txt
-head -n -1 /tmp/ec-report-full.txt > /tmp/ec-report.txt
+sed '$d' /tmp/ec-report-full.txt > /tmp/ec-report.txt
 
 # Save for verification step
 cp /tmp/ec-report.txt /tmp/konflux-ec-report-before.txt
@@ -532,6 +532,7 @@ Check current task versions against latest, update versions, and run pipeline pa
 
 ```bash
 # Pipeline patcher constants (for SHA verification later)
+# To update: curl -sL https://raw.githubusercontent.com/simonbaird/konflux-pipeline-patcher/${NEW_SHA}/pipeline-patcher | sha256sum
 PATCHER_SHA="b001763bb1cd0286a894cfb570fe12dd7f4504bd"
 EXPECTED_SHA256="080ad5d7cf7d0cee732a774b7e4dda0e2ccf26b58e08a8516a3b812bc73beb53"
 
@@ -826,7 +827,7 @@ oc get snapshot "$SNAPSHOT" -n submariner-tenant \
   -o jsonpath='{.metadata.annotations.test\.appstudio\.openshift\.io/status}' \
   > /tmp/test-status-verify.json 2>/dev/null
 
-TEST_PLR=$(jq -r '.[].testPipelineRunName' /tmp/test-status-verify.json 2>/dev/null)
+TEST_PLR=$(jq -r '.[0].testPipelineRunName' /tmp/test-status-verify.json 2>/dev/null)
 
 if [ -z "$TEST_PLR" ]; then
   echo "WARNING: No test pipeline run found for new snapshot $SNAPSHOT"
@@ -857,7 +858,7 @@ echo "Using new EC log: $(basename "$NEW_LOG_FILE")"
 
 # Extract new report
 sed -n '/^[[:space:]]*Success: /,/^----- DEBUG OUTPUT -----/p' "$NEW_LOG_FILE" > /tmp/ec-report-new-full.txt
-head -n -1 /tmp/ec-report-new-full.txt > /tmp/ec-report-new.txt
+sed '$d' /tmp/ec-report-new-full.txt > /tmp/ec-report-new.txt
 
 echo ""
 echo "=== Verification Results ==="
