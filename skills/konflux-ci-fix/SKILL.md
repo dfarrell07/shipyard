@@ -404,22 +404,38 @@ fi
 # Download if needed
 if [ -z "$LOG_FILE" ]; then
   echo ""
-  echo "No matching EC log found in ~/Downloads."
-  echo "Download from: https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
+  echo "=== EC Log Required ==="
+  echo ""
+  echo "No matching log found in ~/Downloads for snapshot: $SNAPSHOT"
+  echo ""
+  echo "Download URL:"
+  echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
+  echo ""
+  echo "Instructions:"
+  echo "  1. Open the URL above"
+  echo "  2. Find the 'enterprise-contract-test' task"
+  echo "  3. Click 'Download' button"
+  echo "  4. Save to ~/Downloads/ (filename: submariner-enterprise-*.log)"
   echo ""
 
-  # AGENT DECISION POINT
-  # Agent should download the EC log from the URL above before proceeding.
-  # Look for the 'enterprise-contract-test' task and download its log.
-  # Save it to ~/Downloads/ with the filename pattern: submariner-enterprise-*.log
+  # NOTE: Agent cannot download automatically because:
+  # - Konflux Web UI requires authentication (WebFetch fails)
+  # - Pipeline runs are cleaned up after some time (oc commands fail)
+  # - Only manual browser download is reliable
 
-  # Search again (agent may have just downloaded it)
-  echo "Searching for matching log..."
+  # AGENT DECISION POINT
+  # Use AskUserQuestion tool to ask user to download the log.
+  # Question: "Please download the EC log from the URL above and save to ~/Downloads/. Click Continue when ready."
+  # After user confirms, search again below.
+
+  # Search again after user has downloaded
+  echo "Searching for downloaded log..."
   if ! LOG_FILE=$(search_for_matching_log); then
     echo ""
     echo "ERROR: No EC log found matching snapshot $SNAPSHOT"
     echo ""
-    echo "Please download the correct log from:"
+    echo "The log must be from the current snapshot (git revisions must match)."
+    echo "Please verify you downloaded from the correct URL:"
     echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
     exit 1
   fi
