@@ -414,32 +414,45 @@ while IFS= read -r log; do
   found_version=$(extract_version "$app_in_log")
   echo "Found: $(basename "$log") (release-${found_version})"
 
+  # Use the first matching log automatically
   LOG_FILE="$log"
-  read -p "Use this log? [Y/n] " -n 1 -r
-  echo
-
-  if [ ! "$REPLY" = "n" ] && [ ! "$REPLY" = "N" ]; then
-    break
-  else
-    LOG_FILE=""
-  fi
+  break
 done < <(find ~/Downloads -maxdepth 1 -name 'submariner-enterprise-*.log' -type f -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null)
 
 # Download if needed
 if [ -z "$LOG_FILE" ]; then
   echo ""
-  echo "No release-${EXPECTED_VERSION} log found."
+  echo "No release-${EXPECTED_VERSION} log found in ~/Downloads."
   echo "Download from: https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
   echo ""
-  read -p "Press Enter after downloading..."
-  echo ""
 
-  LOG_FILE=$(ls -t ~/Downloads/submariner-enterprise-*.log 2>/dev/null | head -1)
+  # AGENT DECISION POINT
+  # Agent should download the EC log from the URL above before proceeding.
+  # Look for the 'enterprise-contract-test' task and download its log.
+  # Save it to ~/Downloads/ with the filename pattern: submariner-enterprise-*.log
+
+  # Check if a new log was downloaded
+  LOG_FILE=$(find ~/Downloads -maxdepth 1 -name 'submariner-enterprise-*.log' -type f -mmin -5 2>/dev/null | head -1)
+
   if [ -z "$LOG_FILE" ]; then
-    echo "ERROR: No EC log found matching pattern: ~/Downloads/submariner-enterprise-*.log"
+    # No recent download, check if agent wants to use existing log
+    echo ""
+    echo "No recently downloaded log found (within last 5 minutes)."
+    echo "Available logs in ~/Downloads:"
+    for log in ~/Downloads/submariner-enterprise-*.log 2>/dev/null; do
+      if [ -f "$log" ]; then
+        app=$(head -50 "$log" 2>/dev/null | sed -nE 's/.*"application"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -1)
+        ver=$(echo "$app" | sed -E 's/.*([0-9]+)-([0-9]+)$/\1.\2/')
+        echo "  $(basename "$log") - release-${ver} ($app)"
+      fi
+    done
+    echo ""
+    echo "ERROR: Cannot proceed without EC log for release-${EXPECTED_VERSION}"
+    echo "Please download the correct log from the URL above."
     exit 1
   fi
-  echo "Found: $(basename "$LOG_FILE")"
+
+  echo "Found recently downloaded: $(basename "$LOG_FILE")"
 fi
 
 # Verify log matches this application
