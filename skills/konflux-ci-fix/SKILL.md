@@ -380,11 +380,6 @@ fi
 # Each snapshot has a unique set of git SHAs - if they match, it's the right log.
 search_for_matching_log() {
   while IFS= read -r log; do
-    # Quick pre-filter: check application name first (faster than extracting all revisions)
-    app_in_log=$(head -50 "$log" 2>/dev/null | sed -nE 's/.*"application"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -1)
-    [ "$app_in_log" = "$VERIFY_APP" ] || continue
-
-    # Extract and compare git revisions
     grep '"revision":' "$log" 2>/dev/null | \
       sed -E 's/.*"revision": "([a-f0-9]{40})".*/\1/' | \
       sort -u > /tmp/konflux-log-revisions-temp.txt
