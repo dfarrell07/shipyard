@@ -409,13 +409,12 @@ if [ -z "$LOG_FILE" ]; then
   echo "No matching log found in ~/Downloads for snapshot: $SNAPSHOT"
   echo ""
   echo "Download URL:"
-  echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
+  echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/applications/$VERIFY_APP/pipelineruns/$TEST_PLR/logs"
   echo ""
   echo "Instructions:"
   echo "  1. Open the URL above"
-  echo "  2. Find the 'enterprise-contract-test' task"
-  echo "  3. Click 'Download' button"
-  echo "  4. Save to ~/Downloads/ (filename: submariner-enterprise-*.log)"
+  echo "  2. Click 'Download' button"
+  echo "  3. Save to ~/Downloads/"
   echo ""
 
   # NOTE: Agent cannot download automatically because:
@@ -425,7 +424,7 @@ if [ -z "$LOG_FILE" ]; then
 
   # AGENT DECISION POINT
   # Use AskUserQuestion tool to ask user to download the log.
-  # Question: "Please download the EC log from the URL above and save to ~/Downloads/. Click Continue when ready."
+  # Question: "Please open the URL above, click Download, and save to ~/Downloads/. Click Continue when ready."
   # After user confirms, search again below.
 
   # Search again after user has downloaded
@@ -436,7 +435,7 @@ if [ -z "$LOG_FILE" ]; then
     echo ""
     echo "The log must be from the current snapshot (git revisions must match)."
     echo "Please verify you downloaded from the correct URL:"
-    echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
+    echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/applications/$VERIFY_APP/pipelineruns/$TEST_PLR/logs"
     exit 1
   fi
   echo "Found: $(basename "$LOG_FILE")"
