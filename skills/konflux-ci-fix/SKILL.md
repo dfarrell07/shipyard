@@ -353,6 +353,9 @@ if [ -z "$VERIFY_APP" ]; then
   exit 1
 fi
 
+# Save for later use
+echo "$VERIFY_APP" > /tmp/konflux-verify-app.txt
+
 # Extract version from application name for display
 # submariner-0-22 → 0.22
 extract_version() {
@@ -424,7 +427,9 @@ if [ -z "$LOG_FILE" ]; then
 
   # AGENT DECISION POINT
   # Use AskUserQuestion tool to ask user to download the log.
-  # Question: "Please open the URL above, click Download, and save to ~/Downloads/. Click Continue when ready."
+  # IMPORTANT: Include the download URL directly in the question text (don't assume user can see bash output).
+  # URL format: https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/applications/$VERIFY_APP/pipelineruns/$TEST_PLR/logs
+  # Question should include: the full URL, instruction to click Download button, save to ~/Downloads/, and ask user to click Continue when done.
   # After user confirms, search again below.
 
   # Search again after user has downloaded
