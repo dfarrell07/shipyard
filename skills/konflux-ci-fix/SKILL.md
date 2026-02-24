@@ -706,9 +706,14 @@ echo ""
 
 # Extract variables
 CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
-FORK_REMOTE=$(git remote -v | awk '!/submariner-io/ && /\(push\)/ { print $1; exit }')
+# Find fork remote (not submariner-io)
+FORK_REMOTE=$(git remote -v | grep '(push)' | grep -v 'submariner-io' | head -1 | awk '{print $1}')
 # Extract GitHub username from fork URL (handles both SSH and HTTPS formats)
-FORK_USER=$(git remote get-url "${FORK_REMOTE}" 2>/dev/null | sed -E 's#.*github.com[:/]+([^/]+)/.*#\1#')
+if [ -n "$FORK_REMOTE" ]; then
+  FORK_USER=$(git remote get-url "${FORK_REMOTE}" 2>/dev/null | sed -E 's#.*github.com[:/]+([^/]+)/.*#\1#')
+else
+  FORK_USER=""
+fi
 
 if [ -z "$FORK_REMOTE" ] || [ -z "$FORK_USER" ]; then
   REPO_NAME=$(basename "$(pwd)")
