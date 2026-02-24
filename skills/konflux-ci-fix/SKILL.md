@@ -371,43 +371,40 @@ oc get snapshot "$SNAPSHOT" -n submariner-tenant -o json 2>/dev/null | \
   sort -u > /tmp/konflux-snapshot-revisions.txt
 
 if [ ! -s /tmp/konflux-snapshot-revisions.txt ]; then
-  echo "WARNING: Could not extract git revisions from snapshot"
-  echo "Will use timestamp-based verification as fallback"
+  echo "ERROR: Could not extract git revisions from snapshot $SNAPSHOT"
+  echo "Cannot verify EC logs without snapshot metadata."
+  exit 1
 fi
 
-# Find existing log matching this application
-LOG_FILE=""
-echo "Looking for release-${EXPECTED_VERSION} EC logs in ~/Downloads..."
-while IFS= read -r log; do
-  app_in_log=$(head -50 "$log" 2>/dev/null | sed -nE 's/.*"application"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -1)
+# Search for log matching current snapshot git revisions.
+# Each snapshot has a unique set of git SHAs - if they match, it's the right log.
+search_for_matching_log() {
+  while IFS= read -r log; do
+    # Quick pre-filter: check application name first (faster than extracting all revisions)
+    app_in_log=$(head -50 "$log" 2>/dev/null | sed -nE 's/.*"application"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -1)
+    [ "$app_in_log" = "$VERIFY_APP" ] || continue
 
-  # Skip silently if can't read or doesn't match
-  [ -z "$app_in_log" ] && continue
-  [ "$app_in_log" = "$VERIFY_APP" ] || continue
-
-  # Verify log is from current snapshot by comparing git revisions.
-  # Each snapshot has a unique set of component git SHAs. If the log's git
-  # revisions match the snapshot's revisions exactly, it's from this test run.
-  if [ -s /tmp/konflux-snapshot-revisions.txt ]; then
+    # Extract and compare git revisions
     grep '"revision":' "$log" 2>/dev/null | \
       sed -E 's/.*"revision": "([a-f0-9]{40})".*/\1/' | \
       sort -u > /tmp/konflux-log-revisions-temp.txt
 
-    if ! diff -q /tmp/konflux-snapshot-revisions.txt /tmp/konflux-log-revisions-temp.txt >/dev/null 2>&1; then
-      echo "Skipping: $(basename "$log") (from different snapshot)"
+    if diff -q /tmp/konflux-snapshot-revisions.txt /tmp/konflux-log-revisions-temp.txt >/dev/null 2>&1; then
       rm -f /tmp/konflux-log-revisions-temp.txt
-      continue
+      echo "$log"
+      return 0
     fi
     rm -f /tmp/konflux-log-revisions-temp.txt
-  fi
+  done < <(find ~/Downloads -maxdepth 1 -name 'submariner-enterprise-*.log' -type f -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null)
+  return 1
+}
 
-  found_version=$(extract_version "$app_in_log")
-  echo "Found: $(basename "$log") (release-${found_version})"
-
-  # Use the first matching log automatically
-  LOG_FILE="$log"
-  break
-done < <(find ~/Downloads -maxdepth 1 -name 'submariner-enterprise-*.log' -type f -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null)
+# Find existing log matching this snapshot
+LOG_FILE=""
+echo "Looking for EC log matching snapshot $SNAPSHOT..."
+if LOG_FILE=$(search_for_matching_log); then
+  echo "Found: $(basename "$LOG_FILE")"
+fi
 
 # Download if needed
 if [ -z "$LOG_FILE" ]; then
@@ -420,34 +417,18 @@ if [ -z "$LOG_FILE" ]; then
   # Agent should download the EC log from the URL above before proceeding.
   # Look for the 'enterprise-contract-test' task and download its log.
   # Save it to ~/Downloads/ with the filename pattern: submariner-enterprise-*.log
-  # After download, re-run the search loop below to find the matching log.
 
-  # Search again for matching log (agent may have just downloaded it)
-  echo "Searching for matching log after download..."
-  while IFS= read -r log; do
-    grep '"revision":' "$log" 2>/dev/null | \
-      sed -E 's/.*"revision": "([a-f0-9]{40})".*/\1/' | \
-      sort -u > /tmp/konflux-log-revisions-temp.txt
-
-    if [ -s /tmp/konflux-log-revisions-temp.txt ] && \
-       diff -q /tmp/konflux-snapshot-revisions.txt /tmp/konflux-log-revisions-temp.txt >/dev/null 2>&1; then
-      LOG_FILE="$log"
-      echo "Found matching log: $(basename "$log")"
-      rm -f /tmp/konflux-log-revisions-temp.txt
-      break
-    fi
-    rm -f /tmp/konflux-log-revisions-temp.txt
-  done < <(find ~/Downloads -maxdepth 1 -name 'submariner-enterprise-*.log' -type f -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null)
-
-  if [ -z "$LOG_FILE" ]; then
+  # Search again (agent may have just downloaded it)
+  echo "Searching for matching log..."
+  if ! LOG_FILE=$(search_for_matching_log); then
     echo ""
-    echo "ERROR: No EC log found matching current snapshot git revisions."
-    echo "Expected snapshot: $SNAPSHOT"
+    echo "ERROR: No EC log found matching snapshot $SNAPSHOT"
     echo ""
     echo "Please download the correct log from:"
     echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
     exit 1
   fi
+  echo "Found: $(basename "$LOG_FILE")"
 fi
 
 # Log is verified (git revisions matched in search loop above)
