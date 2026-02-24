@@ -362,6 +362,19 @@ extract_version() {
 
 EXPECTED_VERSION=$(extract_version "$VERIFY_APP")
 
+# Extract git revisions from snapshot for log verification.
+# Each snapshot has a unique set of git SHAs for its components. By comparing
+# the git revisions in the EC log with those in the snapshot, we can verify
+# the log is from this exact snapshot/test run, not an old log with the same version.
+oc get snapshot "$SNAPSHOT" -n submariner-tenant -o json 2>/dev/null | \
+  jq -r '.spec.components[].source.git.revision' 2>/dev/null | \
+  sort -u > /tmp/konflux-snapshot-revisions.txt
+
+if [ ! -s /tmp/konflux-snapshot-revisions.txt ]; then
+  echo "WARNING: Could not extract git revisions from snapshot"
+  echo "Will use timestamp-based verification as fallback"
+fi
+
 # Find existing log matching this application
 LOG_FILE=""
 echo "Looking for release-${EXPECTED_VERSION} EC logs in ~/Downloads..."
@@ -371,6 +384,32 @@ while IFS= read -r log; do
   # Skip silently if can't read or doesn't match
   [ -z "$app_in_log" ] && continue
   [ "$app_in_log" = "$VERIFY_APP" ] || continue
+
+  # Verify log is from current snapshot by comparing git revisions.
+  # Each snapshot has a unique set of component git SHAs. If the log's git
+  # revisions match the snapshot's revisions exactly, it's from this test run.
+  if [ -s /tmp/konflux-snapshot-revisions.txt ]; then
+    grep '"revision":' "$log" 2>/dev/null | \
+      sed -E 's/.*"revision": "([a-f0-9]{40})".*/\1/' | \
+      sort -u > /tmp/konflux-log-revisions-temp.txt
+
+    if [ -s /tmp/konflux-log-revisions-temp.txt ]; then
+      if ! diff -q /tmp/konflux-snapshot-revisions.txt /tmp/konflux-log-revisions-temp.txt >/dev/null 2>&1; then
+        echo "Skipping: $(basename "$log") (from different snapshot)"
+        rm -f /tmp/konflux-log-revisions-temp.txt
+        continue
+      fi
+    else
+      # Fallback to timestamp check if can't extract git revisions from log
+      FILE_MTIME=$(stat -c %Y "$log" 2>/dev/null || stat -f %m "$log" 2>/dev/null)
+      FILE_AGE=$(( $(date +%s) - FILE_MTIME ))
+      if [ "$FILE_AGE" -gt 7200 ]; then
+        echo "Skipping: $(basename "$log") (too old: $((FILE_AGE / 60)) minutes)"
+        continue
+      fi
+    fi
+    rm -f /tmp/konflux-log-revisions-temp.txt
+  fi
 
   found_version=$(extract_version "$app_in_log")
   echo "Found: $(basename "$log") (release-${found_version})"
@@ -424,6 +463,46 @@ if [ ! "$app_in_log" = "$VERIFY_APP" ]; then
   echo "Download correct log from:"
   echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
   exit 1
+fi
+
+# Verify log is from current snapshot by comparing git revisions.
+# Each snapshot has a unique set of component git SHAs. By comparing these,
+# we can prove the log is from this exact test run, not an old log from a
+# previous snapshot with the same version.
+if [ -s /tmp/konflux-snapshot-revisions.txt ]; then
+  grep '"revision":' "$LOG_FILE" 2>/dev/null | \
+    sed -E 's/.*"revision": "([a-f0-9]{40})".*/\1/' | \
+    sort -u > /tmp/konflux-log-revisions.txt
+
+  if [ ! -s /tmp/konflux-log-revisions.txt ]; then
+    echo ""
+    echo "WARNING: Could not extract git revisions from log"
+    echo "Falling back to timestamp verification..."
+    echo ""
+
+    # Fallback: timestamp check
+    FILE_MTIME=$(stat -c %Y "$LOG_FILE" 2>/dev/null || stat -f %m "$LOG_FILE" 2>/dev/null)
+    FILE_AGE=$(( $(date +%s) - FILE_MTIME ))
+    if [ "$FILE_AGE" -gt 7200 ]; then
+      echo "ERROR: Log file is too old"
+      echo "  File: $(basename "$LOG_FILE")"
+      echo "  Age: $((FILE_AGE / 60)) minutes ($((FILE_AGE / 3600)) hours)"
+      echo ""
+      echo "Download the current log from:"
+      echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
+      exit 1
+    fi
+  elif ! diff -q /tmp/konflux-snapshot-revisions.txt /tmp/konflux-log-revisions.txt >/dev/null 2>&1; then
+    echo ""
+    echo "ERROR: Log is from a different snapshot"
+    echo ""
+    echo "This log's git revisions do not match the current snapshot."
+    echo "The log is from a previous test run with different component versions."
+    echo ""
+    echo "Download the current log from:"
+    echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
+    exit 1
+  fi
 fi
 
 echo "Using: $(basename "$LOG_FILE") (release-${EXPECTED_VERSION})"
