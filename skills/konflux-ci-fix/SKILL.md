@@ -393,20 +393,10 @@ while IFS= read -r log; do
       sed -E 's/.*"revision": "([a-f0-9]{40})".*/\1/' | \
       sort -u > /tmp/konflux-log-revisions-temp.txt
 
-    if [ -s /tmp/konflux-log-revisions-temp.txt ]; then
-      if ! diff -q /tmp/konflux-snapshot-revisions.txt /tmp/konflux-log-revisions-temp.txt >/dev/null 2>&1; then
-        echo "Skipping: $(basename "$log") (from different snapshot)"
-        rm -f /tmp/konflux-log-revisions-temp.txt
-        continue
-      fi
-    else
-      # Fallback to timestamp check if can't extract git revisions from log
-      FILE_MTIME=$(stat -c %Y "$log" 2>/dev/null || stat -f %m "$log" 2>/dev/null)
-      FILE_AGE=$(( $(date +%s) - FILE_MTIME ))
-      if [ "$FILE_AGE" -gt 7200 ]; then
-        echo "Skipping: $(basename "$log") (too old: $((FILE_AGE / 60)) minutes)"
-        continue
-      fi
+    if ! diff -q /tmp/konflux-snapshot-revisions.txt /tmp/konflux-log-revisions-temp.txt >/dev/null 2>&1; then
+      echo "Skipping: $(basename "$log") (from different snapshot)"
+      rm -f /tmp/konflux-log-revisions-temp.txt
+      continue
     fi
     rm -f /tmp/konflux-log-revisions-temp.txt
   fi
@@ -422,7 +412,7 @@ done < <(find ~/Downloads -maxdepth 1 -name 'submariner-enterprise-*.log' -type 
 # Download if needed
 if [ -z "$LOG_FILE" ]; then
   echo ""
-  echo "No release-${EXPECTED_VERSION} log found in ~/Downloads."
+  echo "No matching EC log found in ~/Downloads."
   echo "Download from: https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
   echo ""
 
@@ -430,95 +420,38 @@ if [ -z "$LOG_FILE" ]; then
   # Agent should download the EC log from the URL above before proceeding.
   # Look for the 'enterprise-contract-test' task and download its log.
   # Save it to ~/Downloads/ with the filename pattern: submariner-enterprise-*.log
+  # After download, re-run the search loop below to find the matching log.
 
-  # Check if a new log was downloaded
-  LOG_FILE=$(find ~/Downloads -maxdepth 1 -name 'submariner-enterprise-*.log' -type f -mmin -5 2>/dev/null | head -1)
+  # Search again for matching log (agent may have just downloaded it)
+  echo "Searching for matching log after download..."
+  while IFS= read -r log; do
+    grep '"revision":' "$log" 2>/dev/null | \
+      sed -E 's/.*"revision": "([a-f0-9]{40})".*/\1/' | \
+      sort -u > /tmp/konflux-log-revisions-temp.txt
+
+    if [ -s /tmp/konflux-log-revisions-temp.txt ] && \
+       diff -q /tmp/konflux-snapshot-revisions.txt /tmp/konflux-log-revisions-temp.txt >/dev/null 2>&1; then
+      LOG_FILE="$log"
+      echo "Found matching log: $(basename "$log")"
+      rm -f /tmp/konflux-log-revisions-temp.txt
+      break
+    fi
+    rm -f /tmp/konflux-log-revisions-temp.txt
+  done < <(find ~/Downloads -maxdepth 1 -name 'submariner-enterprise-*.log' -type f -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null)
 
   if [ -z "$LOG_FILE" ]; then
-    # No recent download, check if agent wants to use existing log
     echo ""
-    echo "No recently downloaded log found (within last 5 minutes)."
-    echo "Available logs in ~/Downloads:"
-    for log in ~/Downloads/submariner-enterprise-*.log 2>/dev/null; do
-      if [ -f "$log" ]; then
-        app=$(head -50 "$log" 2>/dev/null | sed -nE 's/.*"application"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -1)
-        ver=$(echo "$app" | sed -E 's/.*([0-9]+)-([0-9]+)$/\1.\2/')
-        echo "  $(basename "$log") - release-${ver} ($app)"
-      fi
-    done
+    echo "ERROR: No EC log found matching current snapshot git revisions."
+    echo "Expected snapshot: $SNAPSHOT"
     echo ""
-    echo "ERROR: Cannot proceed without EC log for release-${EXPECTED_VERSION}"
-    echo "Please download the correct log from the URL above."
-    exit 1
-  fi
-
-  echo "Found recently downloaded: $(basename "$LOG_FILE")"
-fi
-
-# Verify log matches this application
-app_in_log=$(head -50 "$LOG_FILE" 2>/dev/null | sed -nE 's/.*"application"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -1)
-
-if [ -z "$app_in_log" ]; then
-  echo ""
-  echo "ERROR: Could not extract application name from log"
-  echo "File may be corrupted or invalid: $(basename "$LOG_FILE")"
-  exit 1
-fi
-
-found_version=$(extract_version "$app_in_log")
-
-if [ ! "$app_in_log" = "$VERIFY_APP" ]; then
-  echo ""
-  echo "ERROR: Wrong version"
-  echo "  Expected: release-${EXPECTED_VERSION}"
-  echo "  Found:    release-${found_version}"
-  echo ""
-  echo "Download correct log from:"
-  echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
-  exit 1
-fi
-
-# Verify log is from current snapshot by comparing git revisions.
-# Each snapshot has a unique set of component git SHAs. By comparing these,
-# we can prove the log is from this exact test run, not an old log from a
-# previous snapshot with the same version.
-if [ -s /tmp/konflux-snapshot-revisions.txt ]; then
-  grep '"revision":' "$LOG_FILE" 2>/dev/null | \
-    sed -E 's/.*"revision": "([a-f0-9]{40})".*/\1/' | \
-    sort -u > /tmp/konflux-log-revisions.txt
-
-  if [ ! -s /tmp/konflux-log-revisions.txt ]; then
-    echo ""
-    echo "WARNING: Could not extract git revisions from log"
-    echo "Falling back to timestamp verification..."
-    echo ""
-
-    # Fallback: timestamp check
-    FILE_MTIME=$(stat -c %Y "$LOG_FILE" 2>/dev/null || stat -f %m "$LOG_FILE" 2>/dev/null)
-    FILE_AGE=$(( $(date +%s) - FILE_MTIME ))
-    if [ "$FILE_AGE" -gt 7200 ]; then
-      echo "ERROR: Log file is too old"
-      echo "  File: $(basename "$LOG_FILE")"
-      echo "  Age: $((FILE_AGE / 60)) minutes ($((FILE_AGE / 3600)) hours)"
-      echo ""
-      echo "Download the current log from:"
-      echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
-      exit 1
-    fi
-  elif ! diff -q /tmp/konflux-snapshot-revisions.txt /tmp/konflux-log-revisions.txt >/dev/null 2>&1; then
-    echo ""
-    echo "ERROR: Log is from a different snapshot"
-    echo ""
-    echo "This log's git revisions do not match the current snapshot."
-    echo "The log is from a previous test run with different component versions."
-    echo ""
-    echo "Download the current log from:"
+    echo "Please download the correct log from:"
     echo "  https://konflux-ui.apps.kflux-prd-rh02.0fk9.p1.openshiftapps.com/ns/submariner-tenant/pipelinerun/$TEST_PLR/logs"
     exit 1
   fi
 fi
 
-echo "Using: $(basename "$LOG_FILE") (release-${EXPECTED_VERSION})"
+# Log is verified (git revisions matched in search loop above)
+echo "Using: $(basename "$LOG_FILE")"
 
 # Extract report section (between "Success:" and "DEBUG OUTPUT")
 sed -n '/^[[:space:]]*Success: /,/^----- DEBUG OUTPUT -----/p' "$LOG_FILE" > /tmp/ec-report-full.txt
