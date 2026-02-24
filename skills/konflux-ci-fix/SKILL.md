@@ -57,8 +57,16 @@ if [ "${#MISSING_TOOLS[@]}" -gt 0 ]; then
   exit 1
 fi
 
-if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
-  echo "ERROR: bash 4.0+ required (current: $BASH_VERSION)"
+# Check bash version (works in both interactive and non-interactive shells)
+BASH_MAJOR=$(bash -c 'echo ${BASH_VERSINFO[0]}' 2>/dev/null)
+if [ -z "$BASH_MAJOR" ]; then
+  # Fallback: parse from bash --version
+  BASH_MAJOR=$(bash --version 2>/dev/null | head -1 | sed -nE 's/.*version ([0-9]+).*/\1/p')
+fi
+
+if [ -z "$BASH_MAJOR" ] || [ "$BASH_MAJOR" -lt 4 ]; then
+  BASH_VER=$(bash --version 2>/dev/null | head -1 || echo "unknown")
+  echo "ERROR: bash 4.0+ required (current: $BASH_VER)"
   echo "This script uses associative arrays (declare -A) which require bash 4.0+."
   echo ""
   echo "macOS users: brew install bash"
