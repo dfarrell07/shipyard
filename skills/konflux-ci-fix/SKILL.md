@@ -149,7 +149,7 @@ done
 
 REPO="${REPO:-.}"
 
-if ! [ -d "$REPO" ]; then
+if [ ! -d "$REPO" ]; then
   echo "ERROR: Repository not found: $REPO"
   exit 1
 fi
@@ -160,7 +160,7 @@ if ! git -C "$REPO" rev-parse --git-dir &>/dev/null; then
 fi
 
 # Change to repository directory
-if ! [ "$REPO" = "." ]; then
+if [ ! "$REPO" = "." ]; then
   cd "$REPO" || {
     echo "ERROR: Cannot change to directory: $REPO"
     exit 1
@@ -358,7 +358,7 @@ while IFS= read -r log; do
   read -p "Use this log? [Y/n] " -n 1 -r
   echo
 
-  if ! [ "$REPLY" = "n" ] && ! [ "$REPLY" = "N" ]; then
+  if [ ! "$REPLY" = "n" ] && [ ! "$REPLY" = "N" ]; then
     break
   else
     LOG_FILE=""
@@ -394,7 +394,7 @@ fi
 
 found_version=$(extract_version "$app_in_log")
 
-if ! [ "$app_in_log" = "$VERIFY_APP" ]; then
+if [ ! "$app_in_log" = "$VERIFY_APP" ]; then
   echo ""
   echo "ERROR: Wrong version"
   echo "  Expected: release-${EXPECTED_VERSION}"
@@ -485,7 +485,7 @@ if [ -n "$BOT_PRS" ]; then
 
   read -p "Continue creating fix PR? [y/N] " -n 1 -r
   echo
-  if ! [ "$REPLY" = "y" ] && ! [ "$REPLY" = "Y" ]; then
+  if [ ! "$REPLY" = "y" ] && [ ! "$REPLY" = "Y" ]; then
     echo "Review and merge bot PR(s) as needed. Re-run skill if issues remain."
     exit 0
   fi
@@ -579,7 +579,7 @@ for TASK in $FAILING_TASKS; do
     continue
   fi
 
-  if ! [ "$CURRENT_VERSION" = "$LATEST_VERSION" ]; then
+  if [ ! "$CURRENT_VERSION" = "$LATEST_VERSION" ]; then
     echo "  $TASK: $CURRENT_VERSION → $LATEST_VERSION (update needed)"
     TASK_UPDATES["$TASK"]="$CURRENT_VERSION → $LATEST_VERSION"
 
@@ -628,7 +628,7 @@ else
   ACTUAL_SHA256=$(echo "$SCRIPT" | shasum -a 256 | cut -d' ' -f1)
 fi
 
-if ! [ "$ACTUAL_SHA256" = "$EXPECTED_SHA256" ]; then
+if [ ! "$ACTUAL_SHA256" = "$EXPECTED_SHA256" ]; then
   echo "ERROR: Pipeline patcher checksum mismatch!"
   echo "Expected: $EXPECTED_SHA256"
   echo "Actual:   $ACTUAL_SHA256"
@@ -749,7 +749,7 @@ echo ""
 read -p "Have you created the PR? [y/N] " -n 1 -r
 echo
 
-if ! [ "$REPLY" = "y" ] && ! [ "$REPLY" = "Y" ]; then
+if [ ! "$REPLY" = "y" ] && [ ! "$REPLY" = "Y" ]; then
   echo "Verification skipped. Run /konflux-ci-fix again later to verify."
   exit 0
 fi
