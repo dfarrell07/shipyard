@@ -1,0 +1,105 @@
+# shellcheck shell=bash
+# Shared functions for CVE fix scripts
+
+STATE_DIR="/tmp"
+
+# Compute state file path from repo path and branch name
+state_file_path() {
+  local repo_basename branch_sanitized
+  repo_basename=$(basename "$1")
+  branch_sanitized=$(echo "$2" | tr './' '-')
+  echo "${STATE_DIR}/cve-fix-${repo_basename}-${branch_sanitized}.env"
+}
+
+# Load state from file, cd to repo
+load_state() {
+  local state_file="${1:?Usage: load_state STATE_FILE}"
+  if [[ ! -f "$state_file" ]]; then
+    echo "ERROR: State file not found: $state_file" >&2
+    echo "Run detect.sh first." >&2
+    return 1
+  fi
+  # shellcheck source=/dev/null
+  source "$state_file"
+  cd "$REPO" || return 1
+}
+
+# Detect container runtime: docker, podman, or empty string
+detect_container_cmd() {
+  if command -v docker &>/dev/null && docker info &>/dev/null 2>&1; then
+    echo "docker"
+  elif command -v podman &>/dev/null && podman info &>/dev/null 2>&1; then
+    echo "podman"
+  else
+    echo ""
+  fi
+}
+
+# Run grype scan via container or local install
+# Usage: run_grype [--fresh] [--json]
+# --fresh: create volume, pull latest image, update DB
+# --json: output JSON instead of table
+run_grype() {
+  local fresh=false output_format="table"
+  for arg in "$@"; do
+    case "$arg" in
+      --fresh) fresh=true ;;
+      --json) output_format="json" ;;
+    esac
+  done
+
+  if [[ -n "$CONTAINER_CMD" ]]; then
+    if [[ "$fresh" == "true" ]]; then
+      $CONTAINER_CMD volume create grype-db 2>/dev/null || true
+      $CONTAINER_CMD run --pull=always --rm \
+        -v grype-db:/root/.cache/grype anchore/grype:latest db update
+    fi
+    $CONTAINER_CMD run --rm \
+      -v grype-db:/root/.cache/grype \
+      -v "$(pwd)":/src \
+      anchore/grype:latest /src --config /src/.grype.yaml -o "$output_format"
+  elif [[ "$HAS_LOCAL_GRYPE" == "true" ]]; then
+    if [[ "$fresh" == "true" ]]; then
+      grype db update
+    fi
+    grype . --config .grype.yaml -o "$output_format"
+  else
+    echo "ERROR: No scanner available." >&2
+    echo "  1. Install docker or podman" >&2
+    echo "  2. Install grype: curl -sSfL https://get.anchore.io/grype | sudo sh -s -- -b /usr/local/bin" >&2
+    return 1
+  fi
+}
+
+# Abbreviate Go package path for commit messages
+# github.com/docker/docker -> docker/docker
+# golang.org/x/net -> x/net
+# helm.sh/helm/v3 -> helm/v3
+# k8s.io/* stays as-is
+abbreviate_package() {
+  local pkg="$1"
+  case "$pkg" in
+    github.com/*) echo "${pkg#github.com/}" ;;
+    golang.org/x/*) echo "x/${pkg#golang.org/x/}" ;;
+    helm.sh/*) echo "${pkg#helm.sh/}" ;;
+    *) echo "$pkg" ;;
+  esac
+}
+
+# Remove toolchain directive and double blank lines from go.mod files
+clean_gomod() {
+  sed -i '/^toolchain/d' go.mod
+  sed -i '/^$/{N;/^\n$/s/\n//;}' go.mod
+  if [[ "$HAS_TOOLS_GOMOD" == "true" ]]; then
+    sed -i '/^toolchain/d' tools/go.mod
+    sed -i '/^$/{N;/^\n$/s/\n//;}' tools/go.mod
+  fi
+}
+
+# Print a section banner
+banner() {
+  echo ""
+  echo "========================================"
+  echo "$1"
+  echo "========================================"
+}

@@ -1,0 +1,105 @@
+#!/bin/bash
+# Fix a single CVE package: update, verify, commit.
+# Usage: fix-package.sh STATE_FILE PACKAGE VERSION CVE_ID [CVE_ID...]
+# Exit 0: fixed. Exit 2: needs review (breaking change). Exit 3: CVE persists.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib.sh
+source "$SCRIPT_DIR/lib.sh"
+
+STATE_FILE="${1:?Usage: fix-package.sh STATE_FILE PACKAGE VERSION CVE_ID [CVE_ID...]}"
+PACKAGE="${2:?Missing PACKAGE}"
+VERSION="${3:?Missing VERSION}"
+shift 3
+CVE_IDS=("$@")
+[[ ${#CVE_IDS[@]} -gt 0 ]] || { echo "ERROR: At least one CVE_ID required" >&2; exit 1; }
+
+load_state "$STATE_FILE"
+
+echo "--- Fixing: $PACKAGE -> v$VERSION for ${CVE_IDS[*]} ---"
+
+# Check for replace directives (warn, don't block)
+PKG_BASENAME=$(basename "$PACKAGE")
+if grep -q "replace.*${PKG_BASENAME}" go.mod tools/go.mod 2>/dev/null; then
+  echo "WARNING: Replace directive found for $PKG_BASENAME"
+  grep "replace.*${PKG_BASENAME}" go.mod tools/go.mod 2>/dev/null || true
+fi
+
+# Snapshot go directive before update (for breaking-change detection)
+GO_BEFORE=$(grep '^go ' go.mod | awk '{print $2}')
+K8S_BEFORE=$(grep 'k8s.io/' go.mod 2>/dev/null | head -1 | grep -oP 'v0\.\K[0-9]+' || echo "")
+
+# Update in applicable go.mod files
+if grep -q "$PACKAGE" tools/go.mod 2>/dev/null; then
+  go -C tools get "${PACKAGE}@v${VERSION}" && go -C tools mod tidy
+fi
+if grep -q "$PACKAGE" go.mod 2>/dev/null; then
+  go get "${PACKAGE}@v${VERSION}" && go mod tidy
+fi
+
+clean_gomod
+
+# Check for breaking changes (Go or K8s minor version upgrade)
+GO_AFTER=$(grep '^go ' go.mod | awk '{print $2}')
+K8S_AFTER=$(grep 'k8s.io/' go.mod 2>/dev/null | head -1 | grep -oP 'v0\.\K[0-9]+' || echo "")
+
+GO_MINOR_BEFORE=$(echo "$GO_BEFORE" | cut -d. -f1-2)
+GO_MINOR_AFTER=$(echo "$GO_AFTER" | cut -d. -f1-2)
+
+if [[ "$GO_MINOR_BEFORE" != "$GO_MINOR_AFTER" ]] || { [[ -n "$K8S_BEFORE" ]] && [[ -n "$K8S_AFTER" ]] && [[ "$K8S_BEFORE" != "$K8S_AFTER" ]]; }; then
+  echo "NEEDS_REVIEW: $PACKAGE — would upgrade Go $GO_BEFORE->$GO_AFTER or K8s minor version"
+  git checkout -- .
+  exit 2
+fi
+
+# Verify fix
+make clean 2>/dev/null || true
+
+if [[ "$NEEDS_BUILD_FOR_SCAN" == "true" ]]; then
+  make BUILD_UPX=false build
+fi
+
+SCAN_OUTPUT=$(run_grype 2>&1) || true
+if echo "$SCAN_OUTPUT" | grep -q "$PACKAGE"; then
+  echo "NEEDS_REVIEW: $PACKAGE — CVE persists after update to v$VERSION"
+  git checkout -- .
+  exit 3
+fi
+
+# Stage files
+git add go.mod go.sum
+if [[ "$HAS_TOOLS_GOMOD" == "true" ]]; then
+  git add tools/go.mod tools/go.sum 2>/dev/null || true
+fi
+
+# Handle generated files
+if [[ -n "$GENERATED_FILE" ]] && [[ -n "$DIFF_IGNORE_ARGS" ]]; then
+  # shellcheck disable=SC2086
+  if git diff $DIFF_IGNORE_ARGS "$GENERATED_FILE" 2>/dev/null | grep -q .; then
+    git add "$GENERATED_FILE"
+  else
+    git checkout "$GENERATED_FILE" 2>/dev/null || true
+  fi
+fi
+
+# Determine if tools-only change
+TOOLS_ONLY=""
+if ! git diff --staged --name-only | grep -q '^go\.\(mod\|sum\)$'; then
+  TOOLS_ONLY=" in /tools"
+fi
+
+# Format commit message
+ABBREV=$(abbreviate_package "$PACKAGE")
+if [[ ${#CVE_IDS[@]} -eq 1 ]]; then
+  SUBJECT="Bump ${ABBREV} for ${CVE_IDS[0]}${TOOLS_ONLY}"
+  BODY="Full package: $PACKAGE"
+else
+  SUBJECT="Bump ${ABBREV} for CVEs${TOOLS_ONLY}"
+  BODY="Full package: $PACKAGE
+Fixes: $(IFS=', '; echo "${CVE_IDS[*]}")"
+fi
+
+git commit -s -m "$(printf '%s\n\n%s' "$SUBJECT" "$BODY")"
+
+echo "FIXED: $PACKAGE v$VERSION for ${CVE_IDS[*]}"
