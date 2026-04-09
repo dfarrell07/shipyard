@@ -17,14 +17,28 @@ load_state "$STATE_FILE"
 
 echo "--- Ignoring: $CVE_ID ($PACKAGE) [$SEVERITY] ---"
 
-# Append to .grype.yaml ignore list
-# Insert before the last line of the ignore block (before exclude: or end of file)
-cat >> .grype.yaml <<EOF
+# Insert into .grype.yaml ignore list (before exclude: section, not at end of file)
+if grep -qn '^exclude:' .grype.yaml 2>/dev/null; then
+  EXCLUDE_LINE=$(grep -n '^exclude:' .grype.yaml | head -1 | cut -d: -f1)
+  {
+    head -n "$((EXCLUDE_LINE - 1))" .grype.yaml
+    cat <<ENTRY
   # $REASON
   - vulnerability: $CVE_ID
     package:
       name: $PACKAGE
-EOF
+ENTRY
+    tail -n +"$EXCLUDE_LINE" .grype.yaml
+  } > .grype.yaml.tmp
+  mv .grype.yaml.tmp .grype.yaml
+else
+  cat >> .grype.yaml <<ENTRY
+  # $REASON
+  - vulnerability: $CVE_ID
+    package:
+      name: $PACKAGE
+ENTRY
+fi
 
 git add .grype.yaml
 

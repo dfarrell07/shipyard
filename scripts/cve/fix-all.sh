@@ -22,6 +22,9 @@ source "$STATE_FILE"
 cd "$REPO"
 
 echo ""
+echo "Cleaning build artifacts..."
+make clean >&2 2>&1 || true
+
 echo "Scanning for CVEs..."
 SCAN_JSON=$("$SCRIPT_DIR/scan.sh" "$STATE_FILE" --fresh --json 2>/dev/null) || SCAN_JSON=""
 
@@ -41,8 +44,11 @@ fi
 
 echo "Found $MATCH_COUNT CVE matches."
 
-# Also show the table for human readability
-"$SCRIPT_DIR/scan.sh" "$STATE_FILE" 2>/dev/null || true
+# Show summary table from JSON
+printf '%s\n' "$SCAN_JSON" | jq -r '
+  ["NAME","INSTALLED","FIXED-IN","VULNERABILITY","SEVERITY"],
+  (.matches[] | [.artifact.name, .artifact.version, (.vulnerability.fix.versions[0] // ""), .vulnerability.id, .vulnerability.severity]) |
+  @tsv' 2>/dev/null | column -t || true
 
 # --- Parse CVEs, group by package, pick highest fix version ---
 banner "Phase 1: Fix CVEs"
@@ -92,7 +98,7 @@ while IFS=$'\t' read -r TYPE PKG FIX_VER CVE_CSV _SEVERITY; do
   if [[ "$TYPE" == "stdlib" ]]; then
     STDLIB_EXIT=0
     FIX_OUTPUT=$("$SCRIPT_DIR/fix-stdlib.sh" "$STATE_FILE" "$FIX_VER" "${CVES[@]}" 2>&1) || STDLIB_EXIT=$?
-    echo "$FIX_OUTPUT"
+    printf '%s\n' "$FIX_OUTPUT"
     if [[ "$STDLIB_EXIT" -eq 0 ]]; then
       FIX_SUMMARY+="FIXED: stdlib go $FIX_VER for ${CVES[*]}"$'\n'
       FIXED_COUNT=$((FIXED_COUNT + 1))
@@ -103,7 +109,7 @@ while IFS=$'\t' read -r TYPE PKG FIX_VER CVE_CSV _SEVERITY; do
   else
     EXIT_CODE=0
     FIX_OUTPUT=$("$SCRIPT_DIR/fix-package.sh" "$STATE_FILE" "$PKG" "$FIX_VER" "${CVES[@]}" 2>&1) || EXIT_CODE=$?
-    echo "$FIX_OUTPUT"
+    printf '%s\n' "$FIX_OUTPUT"
     case $EXIT_CODE in
       0)
         FIX_SUMMARY+="FIXED: $PKG v$FIX_VER for ${CVES[*]}"$'\n'
