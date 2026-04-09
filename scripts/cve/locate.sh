@@ -23,7 +23,7 @@ if [[ "$HAS_TOOLS_GOMOD" == "true" ]] && grep -q "$PACKAGE" tools/go.mod 2>/dev/
 fi
 
 if [[ -z "$FOUND_IN" ]]; then
-  echo "NOT FOUND in any go.mod"
+  echo "ERROR: $PACKAGE not found in any go.mod" >&2
   exit 1
 fi
 echo "Found in: $FOUND_IN"

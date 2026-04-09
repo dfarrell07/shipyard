@@ -7,6 +7,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 source "$SCRIPT_DIR/lib.sh"
 
+# Clean up state file on exit
+cleanup() { rm -f "${STATE_FILE:-}"; }
+trap cleanup EXIT
+
 # --- Phase 1: Deterministic ---
 
 banner "Phase 1: Detect and Scan"
@@ -32,7 +36,6 @@ if [[ "$MATCH_COUNT" -eq 0 ]]; then
     git branch -D "$FIX_BRANCH"
     echo "Deleted empty fix branch: $FIX_BRANCH"
   fi
-  rm -f "$STATE_FILE"
   exit 0
 fi
 
@@ -87,11 +90,14 @@ while IFS=$'\t' read -r TYPE PKG FIX_VER CVE_CSV _SEVERITY; do
   IFS=',' read -ra CVES <<< "$CVE_CSV"
 
   if [[ "$TYPE" == "stdlib" ]]; then
-    if "$SCRIPT_DIR/fix-stdlib.sh" "$STATE_FILE" "$FIX_VER" "${CVES[@]}"; then
+    STDLIB_EXIT=0
+    FIX_OUTPUT=$("$SCRIPT_DIR/fix-stdlib.sh" "$STATE_FILE" "$FIX_VER" "${CVES[@]}" 2>&1) || STDLIB_EXIT=$?
+    echo "$FIX_OUTPUT"
+    if [[ "$STDLIB_EXIT" -eq 0 ]]; then
       FIX_SUMMARY+="FIXED: stdlib go $FIX_VER for ${CVES[*]}"$'\n'
       FIXED_COUNT=$((FIXED_COUNT + 1))
     else
-      FIX_SUMMARY+="NEEDS_REVIEW: stdlib — fix-stdlib.sh exited $?"$'\n'
+      FIX_SUMMARY+="NEEDS_REVIEW: stdlib — fix-stdlib.sh exited $STDLIB_EXIT"$'\n'
       REVIEW_COUNT=$((REVIEW_COUNT + 1))
     fi
   else

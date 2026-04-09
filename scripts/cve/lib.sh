@@ -86,7 +86,9 @@ abbreviate_package() {
   esac
 }
 
-# Remove toolchain directive and double blank lines from go.mod files
+# Remove artifacts added by go mod tidy:
+# - toolchain directive (we pin Go version via Shipyard image, not toolchain)
+# - consecutive blank lines (tidy sometimes adds extra whitespace)
 clean_gomod() {
   sed -i '/^toolchain/d' go.mod
   sed -i '/^$/{N;/^\n$/s/\n//;}' go.mod

@@ -49,7 +49,7 @@ GO_MINOR_AFTER=$(echo "$GO_AFTER" | cut -d. -f1-2)
 
 if [[ "$GO_MINOR_BEFORE" != "$GO_MINOR_AFTER" ]] || { [[ -n "$K8S_BEFORE" ]] && [[ -n "$K8S_AFTER" ]] && [[ "$K8S_BEFORE" != "$K8S_AFTER" ]]; }; then
   echo "NEEDS_REVIEW: $PACKAGE — would upgrade Go $GO_BEFORE->$GO_AFTER or K8s minor version"
-  git checkout -- .
+  git checkout -- . || echo "ERROR: Could not rollback changes" >&2
   exit 2
 fi
 
@@ -63,7 +63,7 @@ fi
 SCAN_OUTPUT=$(run_grype 2>&1) || true
 if echo "$SCAN_OUTPUT" | grep -q "$PACKAGE"; then
   echo "NEEDS_REVIEW: $PACKAGE — CVE persists after update to v$VERSION"
-  git checkout -- .
+  git checkout -- . || echo "ERROR: Could not rollback changes" >&2
   exit 3
 fi
 
