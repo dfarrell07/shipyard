@@ -93,8 +93,11 @@ SHIPYARD_IMAGE="quay.io/submariner/shipyard-dapper-base:${SHIPYARD_TAG}"
 SHIPYARD_GO_VERSION="unknown"
 if [[ -n "$CONTAINER_CMD" ]]; then
   echo "Checking Shipyard build image: $SHIPYARD_IMAGE"
-  $CONTAINER_CMD pull "$SHIPYARD_IMAGE" 2>&1 | tail -2
-  SHIPYARD_GO_VERSION=$($CONTAINER_CMD run --rm "$SHIPYARD_IMAGE" go version 2>/dev/null || echo "unknown")
+  if $CONTAINER_CMD pull "$SHIPYARD_IMAGE" 2>&1 | tail -2; then
+    SHIPYARD_GO_VERSION=$($CONTAINER_CMD run --rm "$SHIPYARD_IMAGE" go version 2>/dev/null || echo "unknown")
+  else
+    echo "WARNING: Could not pull $SHIPYARD_IMAGE. Go version will be unknown."
+  fi
 fi
 
 # --- Branch setup (optional) ---

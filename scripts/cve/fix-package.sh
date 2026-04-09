@@ -57,7 +57,7 @@ fi
 make clean 2>/dev/null || true
 
 if [[ "$NEEDS_BUILD_FOR_SCAN" == "true" ]]; then
-  make BUILD_UPX=false build
+  make BUILD_UPX=false build || echo "WARNING: Build failed, verifying source-level only" >&2
 fi
 
 SCAN_OUTPUT=$(run_grype 2>&1) || true

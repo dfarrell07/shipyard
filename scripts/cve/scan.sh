@@ -20,9 +20,11 @@ for arg in "$@"; do
   esac
 done
 
-# Build if needed (e.g., submariner repo with UPX compression)
+# Build if needed (e.g., submariner repo with UPX compression for stdlib CVE detection)
 if [[ "$NEEDS_BUILD_FOR_SCAN" == "true" ]]; then
-  make BUILD_UPX=false build >&2
+  if ! make BUILD_UPX=false build >&2; then
+    echo "WARNING: Build failed. Scanning source only (may miss stdlib CVEs in binaries)." >&2
+  fi
 fi
 
 # Clean build artifacts before scanning (output to stderr to keep stdout clean for --json)
