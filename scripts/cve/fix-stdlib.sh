@@ -58,7 +58,8 @@ if [[ "$HAS_TOOLS_GOMOD" == "true" ]]; then
   git add tools/go.mod tools/go.sum 2>/dev/null || true
 fi
 
-FIXES=$(IFS=', '; echo "${CVE_IDS[*]}")
+FIXES=$(printf '%s, ' "${CVE_IDS[@]}")
+FIXES="${FIXES%, }"
 git commit -s -m "$(cat <<EOF
 Bump Go to $GO_VERSION for stdlib CVEs
 

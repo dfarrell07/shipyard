@@ -96,8 +96,9 @@ if [[ ${#CVE_IDS[@]} -eq 1 ]]; then
   BODY="Full package: $PACKAGE"
 else
   SUBJECT="Bump ${ABBREV} for CVEs${TOOLS_ONLY}"
+  FIXES=$(printf '%s, ' "${CVE_IDS[@]}")
   BODY="Full package: $PACKAGE
-Fixes: $(IFS=', '; echo "${CVE_IDS[*]}")"
+Fixes: ${FIXES%, }"
 fi
 
 git commit -s -m "$(printf '%s\n\n%s' "$SUBJECT" "$BODY")"

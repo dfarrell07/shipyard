@@ -269,6 +269,21 @@ else
   PASS=$((PASS + 1))
 fi
 
+# === CVE ID list formatting (printf join) ===
+echo "=== CVE ID formatting ==="
+
+# Simulate what fix-package.sh does for multi-CVE commits
+CVE_TEST_IDS=("GHSA-aaaa-bbbb-cccc" "GHSA-dddd-eeee-ffff")
+FIXES_TEST=$(printf '%s, ' "${CVE_TEST_IDS[@]}")
+FIXES_TEST="${FIXES_TEST%, }"
+assert_eq "multi-CVE join" "GHSA-aaaa-bbbb-cccc, GHSA-dddd-eeee-ffff" "$FIXES_TEST"
+
+# Single CVE
+CVE_TEST_SINGLE=("GHSA-1111-2222-3333")
+FIXES_SINGLE=$(printf '%s, ' "${CVE_TEST_SINGLE[@]}")
+FIXES_SINGLE="${FIXES_SINGLE%, }"
+assert_eq "single-CVE join" "GHSA-1111-2222-3333" "$FIXES_SINGLE"
+
 # === Summary ===
 echo ""
 echo "========================================"
