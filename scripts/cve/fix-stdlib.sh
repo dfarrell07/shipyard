@@ -19,15 +19,17 @@ echo "--- Fixing stdlib: go $GO_VERSION for ${CVE_IDS[*]} ---"
 
 OLD_GO=$(grep '^go ' go.mod | awk '{print $2}')
 
-go mod edit -go="${GO_VERSION}"
-if [[ "$HAS_TOOLS_GOMOD" == "true" ]]; then
-  go -C tools mod edit -go="${GO_VERSION}"
-fi
-
-go mod tidy
-if [[ "$HAS_TOOLS_GOMOD" == "true" ]]; then
-  go -C tools mod tidy
-fi
+# Update go directive in all go.mod files
+while IFS= read -r GOMOD; do
+  MODDIR=$(dirname "$GOMOD")
+  if [[ "$MODDIR" == "." ]]; then
+    go mod edit -go="${GO_VERSION}"
+    go mod tidy
+  else
+    go -C "$MODDIR" mod edit -go="${GO_VERSION}"
+    go -C "$MODDIR" mod tidy
+  fi
+done < <(find_gomods)
 
 clean_gomod
 
@@ -52,11 +54,8 @@ if [[ "$SHIPYARD_GO_VERSION" != "unknown" ]]; then
   fi
 fi
 
-# Stage and commit
-git add go.mod go.sum
-if [[ "$HAS_TOOLS_GOMOD" == "true" ]]; then
-  git add tools/go.mod tools/go.sum 2>/dev/null || true
-fi
+# Stage all changed go.mod/go.sum files
+git diff --name-only | grep -E 'go\.(mod|sum)$' | xargs -r git add
 
 FIXES=$(printf '%s, ' "${CVE_IDS[@]}")
 FIXES="${FIXES%, }"

@@ -84,16 +84,20 @@ abbreviate_package() {
   esac
 }
 
-# Remove artifacts added by go mod tidy:
+# Find all go.mod files in the repo (excluding vendor)
+find_gomods() {
+  find . -name go.mod -not -path '*/vendor/*'
+}
+
+# Remove artifacts added by go mod tidy from all go.mod files:
 # - toolchain directive (we pin Go version via Shipyard image, not toolchain)
 # - consecutive blank lines (tidy sometimes adds extra whitespace)
 clean_gomod() {
-  sed -i '/^toolchain/d' go.mod
-  sed -i '/^$/{N;/^\n$/s/\n//;}' go.mod
-  if [[ "$HAS_TOOLS_GOMOD" == "true" ]]; then
-    sed -i '/^toolchain/d' tools/go.mod
-    sed -i '/^$/{N;/^\n$/s/\n//;}' tools/go.mod
-  fi
+  local gomod
+  while IFS= read -r gomod; do
+    sed -i '/^toolchain/d' "$gomod"
+    sed -i '/^$/{N;/^\n$/s/\n//;}' "$gomod"
+  done < <(find_gomods)
 }
 
 # Print a section banner

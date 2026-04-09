@@ -13,14 +13,13 @@ load_state "$STATE_FILE"
 
 echo "=== Locating: $PACKAGE ==="
 
-# Find in go.mod files
+# Find in all go.mod files
 FOUND_IN=""
-if grep -q "$PACKAGE" go.mod 2>/dev/null; then
-  FOUND_IN="go.mod"
-fi
-if [[ "$HAS_TOOLS_GOMOD" == "true" ]] && grep -q "$PACKAGE" tools/go.mod 2>/dev/null; then
-  FOUND_IN="${FOUND_IN:+$FOUND_IN }tools/go.mod"
-fi
+while IFS= read -r GOMOD; do
+  if grep -q "$PACKAGE" "$GOMOD" 2>/dev/null; then
+    FOUND_IN="${FOUND_IN:+$FOUND_IN }$GOMOD"
+  fi
+done < <(find_gomods)
 
 if [[ -z "$FOUND_IN" ]]; then
   echo "ERROR: $PACKAGE not found in any go.mod" >&2
@@ -28,22 +27,28 @@ if [[ -z "$FOUND_IN" ]]; then
 fi
 echo "Found in: $FOUND_IN"
 
-# Check for replace directives
+# Check for replace directives across all go.mod files
 PKG_BASENAME=$(basename "$PACKAGE")
-REPLACE_HITS=$(grep "replace.*${PKG_BASENAME}" go.mod tools/go.mod 2>/dev/null || true)
+REPLACE_HITS=""
+while IFS= read -r GOMOD; do
+  HITS=$(grep "replace.*${PKG_BASENAME}" "$GOMOD" 2>/dev/null || true)
+  [[ -n "$HITS" ]] && REPLACE_HITS+="$GOMOD: $HITS"$'\n'
+done < <(find_gomods)
 if [[ -n "$REPLACE_HITS" ]]; then
   echo ""
   echo "REPLACE DIRECTIVES:"
-  echo "$REPLACE_HITS"
+  printf '%s' "$REPLACE_HITS"
 fi
 
-# Show dependency graph excerpt
+# Show dependency graph excerpt for each module containing the package
 echo ""
 echo "Dependency graph:"
-if [[ "$FOUND_IN" == go.mod* ]]; then
-  go mod graph 2>/dev/null | grep "$PACKAGE" | head -10 || true
-fi
-if [[ "$FOUND_IN" == *tools/go.mod* ]]; then
-  echo "(tools)"
-  go -C tools mod graph 2>/dev/null | grep "$PACKAGE" | head -10 || true
-fi
+for GOMOD in $FOUND_IN; do
+  MODDIR=$(dirname "$GOMOD")
+  if [[ "$MODDIR" == "." ]]; then
+    go mod graph 2>/dev/null | grep "$PACKAGE" | head -10 || true
+  else
+    echo "($MODDIR)"
+    go -C "$MODDIR" mod graph 2>/dev/null | grep "$PACKAGE" | head -10 || true
+  fi
+done

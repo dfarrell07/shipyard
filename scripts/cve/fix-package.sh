@@ -30,13 +30,17 @@ fi
 GO_BEFORE=$(grep '^go ' go.mod | awk '{print $2}')
 K8S_BEFORE=$(grep 'k8s.io/' go.mod 2>/dev/null | head -1 | grep -oP 'v0\.\K[0-9]+' || echo "")
 
-# Update in applicable go.mod files
-if grep -q "$PACKAGE" tools/go.mod 2>/dev/null; then
-  go -C tools get "${PACKAGE}@v${VERSION}" && go -C tools mod tidy
-fi
-if grep -q "$PACKAGE" go.mod 2>/dev/null; then
-  go get "${PACKAGE}@v${VERSION}" && go mod tidy
-fi
+# Update in all go.mod files that contain this package
+while IFS= read -r GOMOD; do
+  MODDIR=$(dirname "$GOMOD")
+  if grep -q "$PACKAGE" "$GOMOD" 2>/dev/null; then
+    if [[ "$MODDIR" == "." ]]; then
+      go get "${PACKAGE}@v${VERSION}" && go mod tidy
+    else
+      go -C "$MODDIR" get "${PACKAGE}@v${VERSION}" && go -C "$MODDIR" mod tidy
+    fi
+  fi
+done < <(find_gomods)
 
 clean_gomod
 
@@ -67,11 +71,8 @@ if echo "$SCAN_OUTPUT" | grep -q "$PACKAGE"; then
   exit 3
 fi
 
-# Stage files
-git add go.mod go.sum
-if [[ "$HAS_TOOLS_GOMOD" == "true" ]]; then
-  git add tools/go.mod tools/go.sum 2>/dev/null || true
-fi
+# Stage all changed go.mod/go.sum files (some repos have extra modules like coredns/)
+git diff --name-only | grep -E 'go\.(mod|sum)$' | xargs -r git add
 
 # Handle generated files
 if [[ -n "$GENERATED_FILE" ]] && [[ -n "$DIFF_IGNORE_ARGS" ]]; then
