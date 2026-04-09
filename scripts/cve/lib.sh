@@ -1,14 +1,12 @@
 # shellcheck shell=bash
 # Shared functions for CVE fix scripts
 
-STATE_DIR="/tmp"
-
 # Compute state file path from repo path and branch name
 state_file_path() {
   local repo_basename branch_sanitized
   repo_basename=$(basename "$1")
   branch_sanitized=$(echo "$2" | tr './' '-')
-  echo "${STATE_DIR}/cve-fix-${repo_basename}-${branch_sanitized}.env"
+  echo "/tmp/cve-fix-${repo_basename}-${branch_sanitized}.env"
 }
 
 # Load state from file, cd to repo
@@ -26,9 +24,9 @@ load_state() {
 
 # Detect container runtime: docker, podman, or empty string
 detect_container_cmd() {
-  if command -v docker &>/dev/null && docker info &>/dev/null 2>&1; then
+  if command -v docker &>/dev/null && docker info &>/dev/null; then
     echo "docker"
-  elif command -v podman &>/dev/null && podman info &>/dev/null 2>&1; then
+  elif command -v podman &>/dev/null && podman info &>/dev/null; then
     echo "podman"
   else
     echo ""

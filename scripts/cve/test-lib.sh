@@ -269,6 +269,64 @@ else
   PASS=$((PASS + 1))
 fi
 
+# === locate.sh ===
+echo "=== locate.sh ==="
+
+# Create a minimal go project for locate testing
+mkdir -p "$TMPDIR_TEST/locate-test"
+cat > "$TMPDIR_TEST/locate-test/go.mod" <<'GOMOD'
+module test
+
+go 1.25.0
+
+require (
+	k8s.io/client-go v0.35.0
+	golang.org/x/net v0.33.0
+)
+GOMOD
+mkdir -p "$TMPDIR_TEST/locate-test/tools"
+cat > "$TMPDIR_TEST/locate-test/tools/go.mod" <<'GOMOD'
+module test/tools
+
+go 1.25.0
+
+require (
+	github.com/golangci/golangci-lint/v2 v2.11.0
+)
+GOMOD
+(cd "$TMPDIR_TEST/locate-test" && git init -q && git add . && git commit -q -m "init" --no-gpg-sign)
+
+# Create state file for locate tests
+LOCATE_STATE="$TMPDIR_TEST/locate-state.env"
+cat > "$LOCATE_STATE" <<EOF
+STATE_FILE="$LOCATE_STATE"
+REPO="$TMPDIR_TEST/locate-test"
+BRANCH="devel"
+HAS_TOOLS_GOMOD=true
+CONTAINER_CMD=""
+HAS_LOCAL_GRYPE=false
+CVE_SCRIPTS="$SCRIPT_DIR"
+EOF
+
+# Package in root go.mod
+LOCATE_OUT=$(bash "$SCRIPT_DIR/locate.sh" "$LOCATE_STATE" "k8s.io/client-go" 2>&1) || true
+assert_eq "finds package in root go.mod" "true" \
+  "$(echo "$LOCATE_OUT" | grep -q "Found in:.*go.mod" && echo "true" || echo "false")"
+
+# Package in tools only
+LOCATE_OUT=$(bash "$SCRIPT_DIR/locate.sh" "$LOCATE_STATE" "github.com/golangci/golangci-lint" 2>&1) || true
+assert_eq "finds package in tools/go.mod" "true" \
+  "$(echo "$LOCATE_OUT" | grep -q "Found in:.*tools/go.mod" && echo "true" || echo "false")"
+
+# Package not found
+if bash "$SCRIPT_DIR/locate.sh" "$LOCATE_STATE" "nonexistent/package" 2>/dev/null; then
+  echo "  FAIL: locate.sh should fail for missing package"
+  FAIL=$((FAIL + 1))
+else
+  echo "  PASS: locate.sh fails for missing package"
+  PASS=$((PASS + 1))
+fi
+
 # === CVE ID list formatting (printf join) ===
 echo "=== CVE ID formatting ==="
 

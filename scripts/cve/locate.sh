@@ -40,10 +40,10 @@ fi
 # Show dependency graph excerpt
 echo ""
 echo "Dependency graph:"
-if echo "$FOUND_IN" | grep -q "go.mod"; then
+if [[ "$FOUND_IN" == go.mod* ]]; then
   go mod graph 2>/dev/null | grep "$PACKAGE" | head -10 || true
 fi
-if echo "$FOUND_IN" | grep -q "tools/go.mod"; then
+if [[ "$FOUND_IN" == *tools/go.mod* ]]; then
   echo "(tools)"
   go -C tools mod graph 2>/dev/null | grep "$PACKAGE" | head -10 || true
 fi
