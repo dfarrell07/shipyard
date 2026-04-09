@@ -22,11 +22,11 @@ done
 
 # Build if needed (e.g., submariner repo with UPX compression)
 if [[ "$NEEDS_BUILD_FOR_SCAN" == "true" ]]; then
-  make BUILD_UPX=false build
+  make BUILD_UPX=false build >&2
 fi
 
-# Clean build artifacts before scanning
+# Clean build artifacts before scanning (output to stderr to keep stdout clean for --json)
 rm -rf ./bin ./dist ./output
-make clean 2>&1 | grep -v "Error.*ignored" || true
+make clean >&2 2>&1 || true
 
 run_grype "${GRYPE_FLAGS[@]}"

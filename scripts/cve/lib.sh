@@ -52,7 +52,7 @@ run_grype() {
     if [[ "$fresh" == "true" ]]; then
       $CONTAINER_CMD volume create grype-db 2>/dev/null || true
       $CONTAINER_CMD run --pull=always --rm \
-        -v grype-db:/root/.cache/grype anchore/grype:latest db update
+        -v grype-db:/root/.cache/grype anchore/grype:latest db update >&2
     fi
     $CONTAINER_CMD run --rm \
       -v grype-db:/root/.cache/grype \
@@ -60,7 +60,7 @@ run_grype() {
       anchore/grype:latest /src --config /src/.grype.yaml -o "$output_format"
   elif [[ "$HAS_LOCAL_GRYPE" == "true" ]]; then
     if [[ "$fresh" == "true" ]]; then
-      grype db update
+      grype db update >&2
     fi
     grype . --config .grype.yaml -o "$output_format"
   else
