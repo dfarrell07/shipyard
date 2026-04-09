@@ -168,6 +168,107 @@ assert_eq "banner contains text" "true" \
 assert_eq "banner has separator" "true" \
   "$(echo "$OUTPUT" | grep -q "====" && echo "true" || echo "false")"
 
+# === ignore.sh YAML insertion ===
+echo "=== ignore.sh YAML insertion ==="
+
+# Test: insert before exclude section
+cat > "$TMPDIR_TEST/.grype.yaml" <<'YAML'
+---
+ignore:
+  # existing entry
+  - vulnerability: CVE-2015-5237
+    package:
+      name: google.golang.org/protobuf
+
+exclude:
+  - "./ovn-kubernetes/**"
+YAML
+
+# Create a minimal state file for ignore.sh
+cat > "$TMPDIR_TEST/state.env" <<EOF
+STATE_FILE="$TMPDIR_TEST/state.env"
+REPO="$TMPDIR_TEST"
+BRANCH="release-0.22"
+HAS_TOOLS_GOMOD=false
+CONTAINER_CMD=""
+HAS_LOCAL_GRYPE=false
+CVE_SCRIPTS="$SCRIPT_DIR"
+EOF
+
+# Initialize a git repo in tmpdir so ignore.sh can commit
+(cd "$TMPDIR_TEST" && git init -q && git add .grype.yaml && git commit -q -m "init" --no-gpg-sign)
+
+# Run ignore.sh
+(cd "$TMPDIR_TEST" && bash "$SCRIPT_DIR/ignore.sh" "$TMPDIR_TEST/state.env" \
+  "example.com/pkg" "GHSA-test-1234-5678" "High" "Test reason" >/dev/null 2>&1)
+
+# Verify: new entry is BEFORE exclude:
+IGNORE_LINE=$(grep -n "GHSA-test-1234-5678" "$TMPDIR_TEST/.grype.yaml" | head -1 | cut -d: -f1)
+EXCLUDE_LINE=$(grep -n "^exclude:" "$TMPDIR_TEST/.grype.yaml" | head -1 | cut -d: -f1)
+if [[ -n "$IGNORE_LINE" ]] && [[ -n "$EXCLUDE_LINE" ]] && [[ "$IGNORE_LINE" -lt "$EXCLUDE_LINE" ]]; then
+  echo "  PASS: ignore entry inserted before exclude section"
+  PASS=$((PASS + 1))
+else
+  echo "  FAIL: ignore entry not before exclude (ignore line=$IGNORE_LINE, exclude line=$EXCLUDE_LINE)"
+  FAIL=$((FAIL + 1))
+fi
+
+# Verify: YAML structure is valid (ignore entry has correct indentation)
+assert_file_contains "entry has vulnerability field" "$TMPDIR_TEST/.grype.yaml" "GHSA-test-1234-5678"
+assert_file_contains "entry has package name" "$TMPDIR_TEST/.grype.yaml" "example.com/pkg"
+assert_file_contains "original entry preserved" "$TMPDIR_TEST/.grype.yaml" "CVE-2015-5237"
+assert_file_contains "exclude section preserved" "$TMPDIR_TEST/.grype.yaml" "ovn-kubernetes"
+
+# Test: no exclude section (append case)
+cat > "$TMPDIR_TEST/.grype.yaml" <<'YAML'
+---
+ignore:
+  - vulnerability: CVE-2015-5237
+    package:
+      name: google.golang.org/protobuf
+YAML
+(cd "$TMPDIR_TEST" && git add .grype.yaml && git commit -q -m "no-exclude" --no-gpg-sign)
+(cd "$TMPDIR_TEST" && bash "$SCRIPT_DIR/ignore.sh" "$TMPDIR_TEST/state.env" \
+  "example.com/other" "GHSA-aaaa-bbbb-cccc" "Medium" "Another reason" >/dev/null 2>&1)
+assert_file_contains "appended when no exclude" "$TMPDIR_TEST/.grype.yaml" "GHSA-aaaa-bbbb-cccc"
+
+# === detect.sh arg parsing ===
+echo "=== detect.sh arg parsing ==="
+
+# Test short version normalization (no --setup-branch, just arg parsing + detect)
+DETECT_OUT=$("$SCRIPT_DIR/detect.sh" "$TMPDIR_TEST" 0.23 2>&1) || true
+assert_eq "short version normalized" "true" \
+  "$(echo "$DETECT_OUT" | grep -q "release-0.23" && echo "true" || echo "false")"
+
+# Test state file written
+DETECT_STATE=$(echo "$DETECT_OUT" | tail -1)
+if [[ -f "$DETECT_STATE" ]]; then
+  echo "  PASS: detect.sh creates state file"
+  PASS=$((PASS + 1))
+  rm -f "$DETECT_STATE"
+else
+  echo "  FAIL: state file not created at $DETECT_STATE"
+  FAIL=$((FAIL + 1))
+fi
+
+# Test error: nonexistent repo
+if "$SCRIPT_DIR/detect.sh" /nonexistent devel 2>/dev/null; then
+  echo "  FAIL: detect.sh should fail for nonexistent repo"
+  FAIL=$((FAIL + 1))
+else
+  echo "  PASS: detect.sh fails for nonexistent repo"
+  PASS=$((PASS + 1))
+fi
+
+# Test error: not a git repo
+if "$SCRIPT_DIR/detect.sh" /tmp devel 2>/dev/null; then
+  echo "  FAIL: detect.sh should fail for non-git dir"
+  FAIL=$((FAIL + 1))
+else
+  echo "  PASS: detect.sh fails for non-git dir"
+  PASS=$((PASS + 1))
+fi
+
 # === Summary ===
 echo ""
 echo "========================================"
