@@ -22,7 +22,7 @@ echo "Scanning for CVEs..."
 SCAN_JSON=$("$SCRIPT_DIR/scan.sh" "$STATE_FILE" --fresh --json 2>/dev/null) || SCAN_JSON=""
 
 # Check for no vulnerabilities
-MATCH_COUNT=$(echo "$SCAN_JSON" | jq '.matches | length' 2>/dev/null || echo "0")
+MATCH_COUNT=$(printf '%s\n' "$SCAN_JSON" | jq '.matches | length' 2>/dev/null || echo "0")
 
 if [[ "$MATCH_COUNT" -eq 0 ]]; then
   banner "No CVEs Found"
@@ -46,7 +46,7 @@ banner "Phase 1: Fix CVEs"
 
 # Extract unique package+fixVersion+cveIDs groups from JSON
 # jq outputs: PACKAGE TAB FIXED_IN TAB CVE_ID (one line per match)
-CVE_LINES=$(echo "$SCAN_JSON" | jq -r '
+CVE_LINES=$(printf '%s\n' "$SCAN_JSON" | jq -r '
   [.matches[] |
     select(.vulnerability.fix.versions != null and (.vulnerability.fix.versions | length) > 0) |
     {
