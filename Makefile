@@ -65,9 +65,12 @@ deploy deploy-latest e2e upgrade-e2e: package/.image.nettest
 
 include Makefile.dapper
 
-# Fix CVEs: scan, fix all deterministically, agent-review results
+# CVE fix scripts
 cve-fix:
 	./scripts/cve/fix-all.sh . $(or $(BRANCH),$(shell git branch --show-current))
+
+cve-test:
+	./scripts/cve/test-lib.sh
 
 # Make sure linting goals have up-to-date linting image
 $(LINTING_GOALS): package/.image.shipyard-linting
