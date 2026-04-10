@@ -28,8 +28,12 @@ while IFS= read -r GOMOD; do
   fi
 done < <(find_gomods)
 
-# Snapshot go directive before update (for breaking-change detection)
-GO_BEFORE=$(grep '^go ' go.mod | awk '{print $2}')
+# Snapshot go directives before update (for breaking-change detection)
+GO_BEFORE=""
+while IFS= read -r GOMOD; do
+  GO_VER=$(grep '^go ' "$GOMOD" 2>/dev/null | awk '{print $2}')
+  [[ -n "$GO_VER" ]] && GO_BEFORE+="$GOMOD:$GO_VER "
+done < <(find_gomods)
 K8S_BEFORE=$(grep 'k8s.io/' go.mod 2>/dev/null | head -1 | grep -oP 'v0\.\K[0-9]+' || echo "")
 
 # Update in all go.mod files that contain this package
@@ -46,15 +50,30 @@ done < <(find_gomods)
 
 clean_gomod
 
-# Check for breaking changes (Go or K8s minor version upgrade)
-GO_AFTER=$(grep '^go ' go.mod | awk '{print $2}')
+# Check for breaking changes (Go or K8s minor version upgrade in any go.mod)
+BREAKING=""
+while IFS= read -r GOMOD; do
+  GO_AFTER=$(grep '^go ' "$GOMOD" 2>/dev/null | awk '{print $2}')
+  [[ -z "$GO_AFTER" ]] && continue
+  # Find the before version for this go.mod
+  for PAIR in $GO_BEFORE; do
+    if [[ "${PAIR%%:*}" == "$GOMOD" ]]; then
+      GO_WAS="${PAIR#*:}"
+      if [[ "$(echo "$GO_WAS" | cut -d. -f1-2)" != "$(echo "$GO_AFTER" | cut -d. -f1-2)" ]]; then
+        BREAKING="$GOMOD: Go $GO_WAS -> $GO_AFTER"
+      fi
+      break
+    fi
+  done
+done < <(find_gomods)
+
 K8S_AFTER=$(grep 'k8s.io/' go.mod 2>/dev/null | head -1 | grep -oP 'v0\.\K[0-9]+' || echo "")
+if [[ -n "$K8S_BEFORE" ]] && [[ -n "$K8S_AFTER" ]] && [[ "$K8S_BEFORE" != "$K8S_AFTER" ]]; then
+  BREAKING="${BREAKING:+$BREAKING; }K8s v0.$K8S_BEFORE -> v0.$K8S_AFTER"
+fi
 
-GO_MINOR_BEFORE=$(echo "$GO_BEFORE" | cut -d. -f1-2)
-GO_MINOR_AFTER=$(echo "$GO_AFTER" | cut -d. -f1-2)
-
-if [[ "$GO_MINOR_BEFORE" != "$GO_MINOR_AFTER" ]] || { [[ -n "$K8S_BEFORE" ]] && [[ -n "$K8S_AFTER" ]] && [[ "$K8S_BEFORE" != "$K8S_AFTER" ]]; }; then
-  echo "NEEDS_REVIEW: $PACKAGE — would upgrade Go $GO_BEFORE->$GO_AFTER or K8s minor version"
+if [[ -n "$BREAKING" ]]; then
+  echo "NEEDS_REVIEW: $PACKAGE — would upgrade $BREAKING"
   git checkout -- . || echo "ERROR: Could not rollback changes" >&2
   exit 2
 fi
