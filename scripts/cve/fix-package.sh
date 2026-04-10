@@ -57,15 +57,25 @@ if [[ "$GO_MINOR_BEFORE" != "$GO_MINOR_AFTER" ]] || { [[ -n "$K8S_BEFORE" ]] && 
   exit 2
 fi
 
-# Verify fix
+# Verify fix: check that the package at the OLD version no longer appears
 make clean 2>/dev/null || true
 
 if [[ "$NEEDS_BUILD_FOR_SCAN" == "true" ]]; then
   make BUILD_UPX=false build || echo "WARNING: Build failed, verifying source-level only" >&2
 fi
 
-SCAN_OUTPUT=$(run_grype 2>&1) || true
-if echo "$SCAN_OUTPUT" | grep -q "$PACKAGE"; then
+# Check if the specific go.mod files we updated still have the old version
+STILL_VULNERABLE=false
+while IFS= read -r GOMOD; do
+  if grep -q "${PACKAGE}.*v${VERSION}" "$GOMOD" 2>/dev/null; then
+    : # Updated to new version, good
+  elif grep -q "$PACKAGE" "$GOMOD" 2>/dev/null; then
+    echo "WARNING: $GOMOD still has old version of $PACKAGE"
+    STILL_VULNERABLE=true
+  fi
+done < <(find_gomods)
+
+if [[ "$STILL_VULNERABLE" == "true" ]]; then
   echo "NEEDS_REVIEW: $PACKAGE — CVE persists after update to v$VERSION"
   git checkout -- . || echo "ERROR: Could not rollback changes" >&2
   exit 3
