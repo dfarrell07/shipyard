@@ -103,6 +103,16 @@ jobs:
       - name: Test the compile.sh script
         run: make script-test SCRIPT_TEST_ARGS="test/scripts/compile/test.sh"
 
+  cve-scripts:
+    name: CVE script tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+
+      - name: Run CVE script unit tests
+        run: ./scripts/cve/test-lib.sh
+
   deployment:
     name: Deployment
     needs: images
