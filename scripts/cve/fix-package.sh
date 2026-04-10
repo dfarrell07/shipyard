@@ -19,12 +19,14 @@ load_state "$STATE_FILE"
 
 echo "--- Fixing: $PACKAGE -> v$VERSION for ${CVE_IDS[*]} ---"
 
-# Check for replace directives (warn, don't block)
+# Check for replace directives across all go.mod files (warn, don't block)
 PKG_BASENAME=$(basename "$PACKAGE")
-if grep -q "replace.*${PKG_BASENAME}" go.mod tools/go.mod 2>/dev/null; then
-  echo "WARNING: Replace directive found for $PKG_BASENAME"
-  grep "replace.*${PKG_BASENAME}" go.mod tools/go.mod 2>/dev/null || true
-fi
+while IFS= read -r GOMOD; do
+  if grep -q "replace.*${PKG_BASENAME}" "$GOMOD" 2>/dev/null; then
+    echo "WARNING: Replace directive found in $GOMOD for $PKG_BASENAME"
+    grep "replace.*${PKG_BASENAME}" "$GOMOD" 2>/dev/null || true
+  fi
+done < <(find_gomods)
 
 # Snapshot go directive before update (for breaking-change detection)
 GO_BEFORE=$(grep '^go ' go.mod | awk '{print $2}')
