@@ -115,9 +115,10 @@ if [[ -n "$GENERATED_FILE" ]] && [[ -n "$DIFF_IGNORE_ARGS" ]]; then
   fi
 fi
 
-# Determine if tools-only change
+# Determine if tools-only change (all staged go files under tools/)
 TOOLS_ONLY=""
-if ! git diff --staged --name-only | grep -q '^go\.\(mod\|sum\)$'; then
+if ! git diff --staged --name-only | grep -qE '^go\.(mod|sum)$' && \
+     git diff --staged --name-only | grep -qE '^tools/'; then
   TOOLS_ONLY=" in /tools"
 fi
 
