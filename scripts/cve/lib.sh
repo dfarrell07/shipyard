@@ -100,6 +100,31 @@ clean_gomod() {
   done < <(find_gomods)
 }
 
+# Insert an ignore entry into a .grype.yaml file.
+# Inserts before exclude: section if present, otherwise appends.
+# Usage: insert_grype_ignore FILE CVE_ID PACKAGE REASON
+insert_grype_ignore() {
+  local file="$1" cve_id="$2" package="$3" reason="$4"
+  local entry
+  entry="  # $reason
+  - vulnerability: $cve_id
+    package:
+      name: $package"
+
+  if grep -qn '^exclude:' "$file" 2>/dev/null; then
+    local exclude_line
+    exclude_line=$(grep -n '^exclude:' "$file" | head -1 | cut -d: -f1)
+    {
+      head -n "$((exclude_line - 1))" "$file"
+      printf '%s\n' "$entry"
+      tail -n +"$exclude_line" "$file"
+    } > "${file}.tmp"
+    mv "${file}.tmp" "$file"
+  else
+    printf '\n%s\n' "$entry" >> "$file"
+  fi
+}
+
 # Print a section banner
 banner() {
   echo ""
