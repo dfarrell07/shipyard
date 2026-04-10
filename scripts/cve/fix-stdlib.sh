@@ -37,17 +37,8 @@ clean_gomod
 if [[ "$SHIPYARD_GO_VERSION" != "unknown" ]]; then
   SHIPYARD_GO=$(echo "$SHIPYARD_GO_VERSION" | grep -oP '[0-9]+\.[0-9]+\.[0-9]+' || echo "")
   if [[ -n "$SHIPYARD_GO" ]]; then
-    # Compare: is SHIPYARD_GO >= GO_VERSION?
-    SHIP_MAJOR=$(echo "$SHIPYARD_GO" | cut -d. -f1)
-    SHIP_MINOR=$(echo "$SHIPYARD_GO" | cut -d. -f2)
-    SHIP_PATCH=$(echo "$SHIPYARD_GO" | cut -d. -f3)
-    REQ_MAJOR=$(echo "$GO_VERSION" | cut -d. -f1)
-    REQ_MINOR=$(echo "$GO_VERSION" | cut -d. -f2)
-    REQ_PATCH=$(echo "$GO_VERSION" | cut -d. -f3)
-
-    if [[ "$SHIP_MAJOR" -lt "$REQ_MAJOR" ]] || \
-       { [[ "$SHIP_MAJOR" -eq "$REQ_MAJOR" ]] && [[ "$SHIP_MINOR" -lt "$REQ_MINOR" ]]; } || \
-       { [[ "$SHIP_MAJOR" -eq "$REQ_MAJOR" ]] && [[ "$SHIP_MINOR" -eq "$REQ_MINOR" ]] && [[ "$SHIP_PATCH" -lt "$REQ_PATCH" ]]; }; then
+    OLDEST=$(printf '%s\n' "$SHIPYARD_GO" "$GO_VERSION" | sort -V | head -1)
+    if [[ "$OLDEST" == "$SHIPYARD_GO" ]] && [[ "$SHIPYARD_GO" != "$GO_VERSION" ]]; then
       echo "NOTE: Shipyard build image has Go $SHIPYARD_GO but go.mod now requires $GO_VERSION"
       echo "CI may fail until Shipyard is updated with a newer Go version."
     fi
