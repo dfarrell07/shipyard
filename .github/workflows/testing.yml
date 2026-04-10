@@ -104,7 +104,7 @@ jobs:
         run: make script-test SCRIPT_TEST_ARGS="test/scripts/compile/test.sh"
 
       - name: Test the CVE fix scripts
-        run: ./scripts/cve/test-lib.sh
+        run: make script-test SCRIPT_TEST_ARGS="test/scripts/cve/test.sh"
 
   deployment:
     name: Deployment
