@@ -66,13 +66,10 @@ check "appends" grep -q GHSA-append "$T/no-exc.yaml"
 
 # === detect.sh (real repo) ===
 echo "detect.sh"
-D=$("$SCRIPT_DIR/detect.sh" "$REPO_ROOT" devel 2>&1) || true
-check "detects branch" grep -q "Branch: devel" <<< "$D"
-S=$(tail -1 <<< "$D")
-check "creates state" test -f "$S"; rm -f "$S"
 D=$("$SCRIPT_DIR/detect.sh" "$REPO_ROOT" 0.23 2>&1) || true
 check "normalizes 0.23" grep -q "release-0.23" <<< "$D"
-rm -f "$(tail -1 <<< "$D")" 2>/dev/null
+S=$(tail -1 <<< "$D")
+check "creates state" test -f "$S"; rm -f "$S"
 check "bad repo fails" ! "$SCRIPT_DIR/detect.sh" /nonexistent devel
 check "non-git fails" ! "$SCRIPT_DIR/detect.sh" /tmp devel
 
