@@ -142,6 +142,9 @@ echo "Final scan..."
 banner "Phase 2: Agent Review"
 "$SCRIPT_DIR/review.sh" "$STATE_FILE" "$FIX_SUMMARY" || true
 
+# Clean up any uncommitted changes from agent review
+git checkout -- . 2>/dev/null || true
+
 # --- Phase 3: Summary ---
 
 banner "Summary"
