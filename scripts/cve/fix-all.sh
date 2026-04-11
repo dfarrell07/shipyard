@@ -7,8 +7,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 source "$SCRIPT_DIR/lib.sh"
 
-# Clean up state file on exit
-cleanup() { rm -f "${STATE_FILE:-}"; }
+# Clean up on exit: revert uncommitted changes and remove state file
+cleanup() {
+  git checkout -- . 2>/dev/null || true
+  rm -f "${STATE_FILE:-}"
+}
 trap cleanup EXIT
 
 # --- Phase 1: Deterministic ---
@@ -141,9 +144,6 @@ echo "Final scan..."
 
 banner "Phase 2: Agent Review"
 "$SCRIPT_DIR/review.sh" "$STATE_FILE" "$FIX_SUMMARY" || true
-
-# Clean up any uncommitted changes from agent review
-git checkout -- . 2>/dev/null || true
 
 # --- Phase 3: Summary ---
 
