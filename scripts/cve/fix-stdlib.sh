@@ -19,6 +19,14 @@ echo "--- Fixing stdlib: go $GO_VERSION for ${CVE_IDS[*]} ---"
 
 OLD_GO=$(grep '^go ' go.mod | awk '{print $2}')
 
+# Check for Go minor version upgrade (breaking on stable branches)
+OLD_MINOR=$(echo "$OLD_GO" | cut -d. -f1-2)
+NEW_MINOR=$(echo "$GO_VERSION" | cut -d. -f1-2)
+if [[ "$OLD_MINOR" != "$NEW_MINOR" ]]; then
+  echo "NEEDS_REVIEW: stdlib — would upgrade Go $OLD_GO -> $GO_VERSION (minor version change)"
+  exit 2
+fi
+
 # Update go directive in all go.mod files
 while IFS= read -r GOMOD; do
   MODDIR=$(dirname "$GOMOD")
