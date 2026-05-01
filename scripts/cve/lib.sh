@@ -144,3 +144,15 @@ banner() {
   echo ""
   echo "--- $1 ---"
 }
+
+# Run a command with periodic keepalive output to prevent watchdog timeouts.
+# Usage: keepalive LABEL COMMAND [ARGS...]
+keepalive() {
+  local label="$1"; shift
+  (while true; do sleep 30; echo "  [$label still running...]" >&2; done) &
+  local dot_pid=$!
+  "$@"
+  local rc=$?
+  kill $dot_pid 2>/dev/null; wait $dot_pid 2>/dev/null || true
+  return $rc
+}
