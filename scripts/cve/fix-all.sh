@@ -8,13 +8,19 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 source "$SCRIPT_DIR/lib.sh"
 
-# Clean up on exit: revert uncommitted changes and remove state file
-# shellcheck disable=SC2317,SC2329 # invoked via trap EXIT
+# Clean up on exit: kill children, revert uncommitted changes, remove state file
+# shellcheck disable=SC2317,SC2329 # invoked via trap
 cleanup() {
+  kill -- -$$ 2>/dev/null || true
+  # Kill dapper containers spawned for this fix branch
+  if [[ -n "${FIX_BRANCH:-}" ]]; then
+    docker ps --format '{{.ID}} {{.Image}}' 2>/dev/null | grep ":${FIX_BRANCH}" | awk '{print $1}' | xargs -r docker kill 2>/dev/null || true
+  fi
   git checkout -- . 2>/dev/null || true
   rm -f "${STATE_FILE:-}"
 }
 trap cleanup EXIT
+trap 'exit 1' INT TERM
 
 # --- Phase 1: Deterministic ---
 
