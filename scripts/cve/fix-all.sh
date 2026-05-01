@@ -3,16 +3,25 @@
 # Usage: fix-all.sh [repo] [branch]
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ORIG_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Copy scripts to a temp directory so they survive branch checkouts.
+# When fixing the same repo the scripts live in (e.g., shipyard itself),
+# detect.sh --setup-branch checks out a different branch and the scripts
+# at ORIG_SCRIPT_DIR vanish from disk.
+SCRIPT_DIR=$(mktemp -d "/tmp/cve-scripts.XXXXXX")
+cp "$ORIG_SCRIPT_DIR"/*.sh "$ORIG_SCRIPT_DIR"/*.md "$SCRIPT_DIR/" 2>/dev/null || true
+
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=lib.sh
 source "$SCRIPT_DIR/lib.sh"
 
-# Clean up on exit: revert uncommitted changes and remove state file
+# Clean up on exit: revert uncommitted changes, remove state file and temp scripts
 # shellcheck disable=SC2317,SC2329 # invoked via trap EXIT
 cleanup() {
   git checkout -- . 2>/dev/null || true
   rm -f "${STATE_FILE:-}"
+  rm -rf "${SCRIPT_DIR:-}"
 }
 trap cleanup EXIT
 
@@ -44,9 +53,8 @@ if [[ "$MATCH_COUNT" -eq 0 ]]; then
   banner "No CVEs Found"
   echo "Branch $BRANCH is clean."
   if [[ -n "$FIX_BRANCH" ]]; then
-    git checkout "$ORIGINAL_REF"
-    git branch -D "$FIX_BRANCH"
-    echo "Deleted empty fix branch: $FIX_BRANCH"
+    git checkout "$ORIGINAL_REF" 2>/dev/null || true
+    git branch -D "$FIX_BRANCH" 2>/dev/null && echo "Deleted empty fix branch: $FIX_BRANCH" || true
   fi
   exit 0
 fi
