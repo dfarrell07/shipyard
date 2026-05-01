@@ -54,9 +54,9 @@ fi
 REPO="$(cd "$REPO" && pwd)"
 cd "$REPO"
 
-banner "CVE Fix: Detecting configuration"
-echo "Repository: $REPO"
-echo "Branch: $BRANCH"
+REPO_NAME=$(basename "$REPO")
+echo ""
+echo "=== CVE Fix: $REPO_NAME/$BRANCH ==="
 
 # --- Detect config ---
 HAS_TOOLS_GOMOD=false
@@ -93,11 +93,8 @@ fi
 SHIPYARD_IMAGE="quay.io/submariner/shipyard-dapper-base:${SHIPYARD_TAG}"
 SHIPYARD_GO_VERSION="unknown"
 if [[ -n "$CONTAINER_CMD" ]]; then
-  echo "Checking Shipyard build image: $SHIPYARD_IMAGE"
-  if $CONTAINER_CMD pull "$SHIPYARD_IMAGE" 2>&1 | tail -2; then
+  if $CONTAINER_CMD pull "$SHIPYARD_IMAGE" >/dev/null 2>&1; then
     SHIPYARD_GO_VERSION=$($CONTAINER_CMD run --rm "$SHIPYARD_IMAGE" go version 2>/dev/null || echo "unknown")
-  else
-    echo "WARNING: Could not pull $SHIPYARD_IMAGE. Go version will be unknown."
   fi
 fi
 
@@ -129,7 +126,7 @@ if [[ "$SETUP_BRANCH" == "true" ]]; then
     echo "ERROR: Could not create fix branch from origin/$BRANCH" >&2
     exit 1
   fi
-  echo "Created fix branch: $FIX_BRANCH"
+  echo "Fix branch: $FIX_BRANCH"
 fi
 
 # --- Write state file ---
@@ -152,14 +149,9 @@ FETCH_FAILED=$FETCH_FAILED
 CVE_SCRIPTS="$SCRIPT_DIR"
 EOF
 
-echo ""
-echo "Config:"
-echo "  tools/go.mod: $HAS_TOOLS_GOMOD"
-echo "  generated file: ${GENERATED_FILE:-none}"
-echo "  scanner: ${CONTAINER_CMD:-local grype}"
-echo "  build for scan: $NEEDS_BUILD_FOR_SCAN"
-echo "  Go version: $SHIPYARD_GO_VERSION"
-[[ -n "$FIX_BRANCH" ]] && echo "  fix branch: $FIX_BRANCH"
+SCANNER="${CONTAINER_CMD:-grype}"
+GO_SHORT=$(echo "$SHIPYARD_GO_VERSION" | grep -oP 'go[0-9]+\.[0-9.]+' || echo "unknown")
+echo "Scanner: $SCANNER | Go: $GO_SHORT | Build: $NEEDS_BUILD_FOR_SCAN"
 
 # Last line is the state file path (captured by callers)
 echo "$STATE_FILE"
