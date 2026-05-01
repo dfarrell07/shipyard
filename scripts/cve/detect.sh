@@ -149,9 +149,6 @@ FETCH_FAILED=$FETCH_FAILED
 CVE_SCRIPTS="$SCRIPT_DIR"
 EOF
 
-SCANNER="${CONTAINER_CMD:-grype}"
-GO_SHORT=$(echo "$SHIPYARD_GO_VERSION" | grep -oP 'go[0-9]+\.[0-9.]+' || echo "unknown")
-echo "Scanner: $SCANNER | Go: $GO_SHORT | Build: $NEEDS_BUILD_FOR_SCAN"
 
 # Last line is the state file path (captured by callers)
 echo "$STATE_FILE"
