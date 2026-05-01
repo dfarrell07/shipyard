@@ -110,10 +110,10 @@ while IFS=$'\t' read -r TYPE PKG FIX_VER CVE_CSV _SEVERITY; do
   # Split CVE_CSV into array
   IFS=',' read -ra CVES <<< "$CVE_CSV"
 
+  FIX_LOG=$(mktemp)
   if [[ "$TYPE" == "stdlib" ]]; then
     STDLIB_EXIT=0
-    FIX_OUTPUT=$("$SCRIPT_DIR/fix-stdlib.sh" "$STATE_FILE" "$FIX_VER" "${CVES[@]}" 2>&1) || STDLIB_EXIT=$?
-    printf '%s\n' "$FIX_OUTPUT"
+    "$SCRIPT_DIR/fix-stdlib.sh" "$STATE_FILE" "$FIX_VER" "${CVES[@]}" 2>&1 | tee "$FIX_LOG" || STDLIB_EXIT=$?
     if [[ "$STDLIB_EXIT" -eq 0 ]]; then
       FIX_SUMMARY+="FIXED: stdlib go $FIX_VER for ${CVES[*]}"$'\n'
       FIXED_COUNT=$((FIXED_COUNT + 1))
@@ -123,15 +123,14 @@ while IFS=$'\t' read -r TYPE PKG FIX_VER CVE_CSV _SEVERITY; do
     fi
   else
     EXIT_CODE=0
-    FIX_OUTPUT=$("$SCRIPT_DIR/fix-package.sh" "$STATE_FILE" "$PKG" "$FIX_VER" "${CVES[@]}" 2>&1) || EXIT_CODE=$?
-    printf '%s\n' "$FIX_OUTPUT"
+    "$SCRIPT_DIR/fix-package.sh" "$STATE_FILE" "$PKG" "$FIX_VER" "${CVES[@]}" 2>&1 | tee "$FIX_LOG" || EXIT_CODE=$?
     case $EXIT_CODE in
       0)
         FIX_SUMMARY+="FIXED: $PKG v$FIX_VER for ${CVES[*]}"$'\n'
         FIXED_COUNT=$((FIXED_COUNT + 1))
         ;;
       2|3)
-        REASON=$(echo "$FIX_OUTPUT" | grep "^NEEDS_REVIEW:" || echo "NEEDS_REVIEW: $PKG — exit code $EXIT_CODE")
+        REASON=$(grep "^NEEDS_REVIEW:" "$FIX_LOG" || echo "NEEDS_REVIEW: $PKG — exit code $EXIT_CODE")
         FIX_SUMMARY+="$REASON"$'\n'
         REVIEW_COUNT=$((REVIEW_COUNT + 1))
         ;;
@@ -141,6 +140,7 @@ while IFS=$'\t' read -r TYPE PKG FIX_VER CVE_CSV _SEVERITY; do
         ;;
     esac
   fi
+  rm -f "$FIX_LOG"
 done <<< "$CVE_LINES"
 
 # Run tests
