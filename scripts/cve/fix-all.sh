@@ -52,17 +52,15 @@ if [[ -z "$MATCH_COUNT" ]]; then
 fi
 
 if [[ "$MATCH_COUNT" -eq 0 ]]; then
-  banner "No CVEs Found"
-  echo "Branch $BRANCH is clean."
+  echo "No CVEs found. $(basename "$REPO")/$BRANCH is clean."
   if [[ -n "$FIX_BRANCH" ]]; then
-    git checkout "$ORIGINAL_REF"
-    git branch -D "$FIX_BRANCH"
-    echo "Deleted empty fix branch: $FIX_BRANCH"
+    git checkout "$ORIGINAL_REF" 2>/dev/null
+    git branch -D "$FIX_BRANCH" 2>/dev/null
   fi
   exit 0
 fi
 
-echo "Found $MATCH_COUNT CVE matches."
+echo "Found $MATCH_COUNT CVE(s) in $(basename "$REPO")/$BRANCH."
 
 # Show summary table from JSON
 printf '%s\n' "$SCAN_JSON" | jq -r '
@@ -155,7 +153,7 @@ make unit || echo "WARNING: make unit failed"
 
 echo ""
 echo "Final scan..."
-"$SCRIPT_DIR/scan.sh" "$STATE_FILE" 2>/dev/null || true
+"$SCRIPT_DIR/scan.sh" "$STATE_FILE" || true
 
 # --- Agent Review ---
 
@@ -164,15 +162,13 @@ banner "Agent Review"
 
 # --- Summary ---
 
-banner "Summary"
+banner "Summary: $(basename "$REPO")/$BRANCH"
 
 # shellcheck source=/dev/null
 source "$STATE_FILE"
 
-echo "Fixed: $FIXED_COUNT packages"
-echo "Needs review: $REVIEW_COUNT packages"
-echo ""
-echo "$FIX_SUMMARY"
+echo "Fixed: $FIXED_COUNT, Needs review: $REVIEW_COUNT"
+printf '%s' "$FIX_SUMMARY"
 
 COMMIT_COUNT=$(git --no-pager log "origin/$BRANCH"..HEAD --oneline 2>/dev/null | wc -l)
 if [[ "$COMMIT_COUNT" -gt 0 ]]; then
