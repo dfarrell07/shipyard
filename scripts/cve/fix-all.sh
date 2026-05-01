@@ -26,11 +26,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 
-# --- Phase 1: Deterministic ---
+# --- Detect and Scan ---
 
-banner "Phase 1: Detect and Scan"
-
-# detect.sh prints state file path as last line
+# detect.sh prints state file path as last line (and its own banner)
 STATE_FILE=$("$SCRIPT_DIR/detect.sh" "$@" --setup-branch | tee /dev/stderr | tail -1)
 # shellcheck source=/dev/null
 source "$STATE_FILE"
@@ -38,7 +36,7 @@ cd "$REPO"
 
 echo ""
 echo "Cleaning build artifacts..."
-make clean >&2 2>&1 || true
+make clean >/dev/null 2>&1 || true
 
 echo "Scanning for CVEs..."
 SCAN_JSON=$("$SCRIPT_DIR/scan.sh" "$STATE_FILE" --fresh --json) || SCAN_JSON=""
@@ -70,7 +68,7 @@ printf '%s\n' "$SCAN_JSON" | jq -r '
   @tsv' 2>/dev/null | column -t || true
 
 # --- Parse CVEs, group by package, pick highest fix version ---
-banner "Phase 1: Fix CVEs"
+banner "Fixing CVEs"
 
 # Extract unique package+fixVersion+cveIDs groups from JSON
 # jq outputs: PACKAGE TAB FIXED_IN TAB CVE_ID (one line per match)
@@ -148,7 +146,7 @@ while IFS=$'\t' read -r TYPE PKG FIX_VER CVE_CSV _SEVERITY; do
 done <<< "$CVE_LINES"
 
 # Run tests
-banner "Phase 1: Verify"
+banner "Verify"
 echo "Running unit tests..."
 make unit || echo "WARNING: make unit failed"
 
@@ -156,12 +154,12 @@ echo ""
 echo "Final scan..."
 "$SCRIPT_DIR/scan.sh" "$STATE_FILE" 2>/dev/null || true
 
-# --- Phase 2: Agent Review ---
+# --- Agent Review ---
 
-banner "Phase 2: Agent Review"
+banner "Agent Review"
 "$SCRIPT_DIR/review.sh" "$STATE_FILE" "$FIX_SUMMARY" || true
 
-# --- Phase 3: Summary ---
+# --- Summary ---
 
 banner "Summary"
 
