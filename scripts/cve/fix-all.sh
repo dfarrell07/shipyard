@@ -8,11 +8,15 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 source "$SCRIPT_DIR/lib.sh"
 
-# Clean up on exit: kill children, revert uncommitted changes, remove state file
+# Clean up on exit: kill children, revert uncommitted changes, remove state file.
+# Note: this only fires if fix-all.sh itself receives the signal. When a parent
+# process (e.g., Claude agent shell) is killed without signal propagation, these
+# children become orphans. That's a platform limitation — the script can't trap
+# signals it never receives.
 # shellcheck disable=SC2317,SC2329 # invoked via trap
 cleanup() {
   kill -- -$$ 2>/dev/null || true
-  # Kill dapper containers spawned for this fix branch
+  # Dapper containers run in their own namespace and survive process group kill
   if [[ -n "${FIX_BRANCH:-}" ]]; then
     docker ps --format '{{.ID}} {{.Image}}' 2>/dev/null | grep ":${FIX_BRANCH}" | awk '{print $1}' | xargs -r docker kill 2>/dev/null || true
   fi
