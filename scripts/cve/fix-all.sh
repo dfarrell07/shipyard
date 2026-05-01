@@ -146,17 +146,14 @@ while IFS=$'\t' read -r TYPE PKG FIX_VER CVE_CSV _SEVERITY; do
   rm -f "$FIX_LOG"
 done <<< "$CVE_LINES"
 
-# Run tests
-banner "Verify"
+# Verify
+echo ""
 echo "Running unit tests..."
 make unit || echo "WARNING: make unit failed"
-
-echo ""
 echo "Final scan..."
 "$SCRIPT_DIR/scan.sh" "$STATE_FILE" || true
 
-# --- Agent Review ---
-
+# Agent review
 banner "Agent Review"
 "$SCRIPT_DIR/review.sh" "$STATE_FILE" "$FIX_SUMMARY" || true
 

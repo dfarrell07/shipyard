@@ -19,8 +19,6 @@ if [[ ! -f "$PROMPT_TEMPLATE" ]]; then
   exit 1
 fi
 
-banner "Agent Review"
-
 # --- Pre-fetch evidence ---
 
 # Current scan state
