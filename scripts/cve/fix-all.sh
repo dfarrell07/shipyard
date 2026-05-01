@@ -39,7 +39,10 @@ echo "Cleaning build artifacts..."
 make clean >/dev/null 2>&1 || true
 
 echo "Scanning for CVEs..."
-SCAN_JSON=$("$SCRIPT_DIR/scan.sh" "$STATE_FILE" --fresh --json) || SCAN_JSON=""
+SCAN_LOG=$(mktemp)
+"$SCRIPT_DIR/scan.sh" "$STATE_FILE" --fresh --json > "$SCAN_LOG" || true
+SCAN_JSON=$(cat "$SCAN_LOG")
+rm -f "$SCAN_LOG"
 
 MATCH_COUNT=$(printf '%s\n' "$SCAN_JSON" | jq '.matches | length' 2>/dev/null) || MATCH_COUNT=""
 if [[ -z "$MATCH_COUNT" ]]; then
