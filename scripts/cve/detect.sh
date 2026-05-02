@@ -149,6 +149,5 @@ FETCH_FAILED=$FETCH_FAILED
 CVE_SCRIPTS="$SCRIPT_DIR"
 EOF
 
-
 # Last line is the state file path (captured by callers)
 echo "$STATE_FILE"
