@@ -8,19 +8,27 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 source "$SCRIPT_DIR/lib.sh"
 
-# Clean up on exit: revert uncommitted changes and remove state file
-# shellcheck disable=SC2317,SC2329 # invoked via trap EXIT
+# Clean up on exit: kill children, revert uncommitted changes, remove state file.
+# Note: this only fires if fix-all.sh itself receives the signal. When a parent
+# process (e.g., Claude agent shell) is killed without signal propagation, these
+# children become orphans. That's a platform limitation — the script can't trap
+# signals it never receives.
+# shellcheck disable=SC2317,SC2329 # invoked via trap
 cleanup() {
+  kill -- -$$ 2>/dev/null || true
+  # Dapper containers run in their own namespace and survive process group kill
+  if [[ -n "${FIX_BRANCH:-}" ]]; then
+    docker ps --format '{{.ID}} {{.Image}}' 2>/dev/null | grep ":${FIX_BRANCH}" | awk '{print $1}' | xargs -r docker kill 2>/dev/null || true
+  fi
   git checkout -- . 2>/dev/null || true
   rm -f "${STATE_FILE:-}"
 }
 trap cleanup EXIT
+trap 'exit 1' INT TERM
 
-# --- Phase 1: Deterministic ---
+# --- Detect and Scan ---
 
-banner "Phase 1: Detect and Scan"
-
-# detect.sh prints state file path as last line
+# detect.sh prints state file path as last line (and its own banner)
 STATE_FILE=$("$SCRIPT_DIR/detect.sh" "$@" --setup-branch | tee /dev/stderr | tail -1)
 # shellcheck source=/dev/null
 source "$STATE_FILE"
@@ -28,10 +36,13 @@ cd "$REPO"
 
 echo ""
 echo "Cleaning build artifacts..."
-make clean >&2 2>&1 || true
+make clean >/dev/null 2>&1 || true
 
 echo "Scanning for CVEs..."
-SCAN_JSON=$("$SCRIPT_DIR/scan.sh" "$STATE_FILE" --fresh --json) || SCAN_JSON=""
+SCAN_LOG=$(mktemp)
+"$SCRIPT_DIR/scan.sh" "$STATE_FILE" --fresh --json > "$SCAN_LOG" || true
+SCAN_JSON=$(cat "$SCAN_LOG")
+rm -f "$SCAN_LOG"
 
 MATCH_COUNT=$(printf '%s\n' "$SCAN_JSON" | jq '.matches | length' 2>/dev/null) || MATCH_COUNT=""
 if [[ -z "$MATCH_COUNT" ]]; then
@@ -41,17 +52,15 @@ if [[ -z "$MATCH_COUNT" ]]; then
 fi
 
 if [[ "$MATCH_COUNT" -eq 0 ]]; then
-  banner "No CVEs Found"
-  echo "Branch $BRANCH is clean."
+  echo "No CVEs found. $(basename "$REPO")/$BRANCH is clean."
   if [[ -n "$FIX_BRANCH" ]]; then
-    git checkout "$ORIGINAL_REF"
-    git branch -D "$FIX_BRANCH"
-    echo "Deleted empty fix branch: $FIX_BRANCH"
+    git checkout "$ORIGINAL_REF" 2>/dev/null
+    git branch -D "$FIX_BRANCH" 2>/dev/null
   fi
   exit 0
 fi
 
-echo "Found $MATCH_COUNT CVE matches."
+echo "Found $MATCH_COUNT CVE(s) in $(basename "$REPO")/$BRANCH."
 
 # Show summary table from JSON
 printf '%s\n' "$SCAN_JSON" | jq -r '
@@ -60,7 +69,7 @@ printf '%s\n' "$SCAN_JSON" | jq -r '
   @tsv' 2>/dev/null | column -t || true
 
 # --- Parse CVEs, group by package, pick highest fix version ---
-banner "Phase 1: Fix CVEs"
+banner "Fixing CVEs"
 
 # Extract unique package+fixVersion+cveIDs groups from JSON
 # jq outputs: PACKAGE TAB FIXED_IN TAB CVE_ID (one line per match)
@@ -104,10 +113,10 @@ while IFS=$'\t' read -r TYPE PKG FIX_VER CVE_CSV _SEVERITY; do
   # Split CVE_CSV into array
   IFS=',' read -ra CVES <<< "$CVE_CSV"
 
+  FIX_LOG=$(mktemp)
   if [[ "$TYPE" == "stdlib" ]]; then
     STDLIB_EXIT=0
-    FIX_OUTPUT=$("$SCRIPT_DIR/fix-stdlib.sh" "$STATE_FILE" "$FIX_VER" "${CVES[@]}" 2>&1) || STDLIB_EXIT=$?
-    printf '%s\n' "$FIX_OUTPUT"
+    "$SCRIPT_DIR/fix-stdlib.sh" "$STATE_FILE" "$FIX_VER" "${CVES[@]}" 2>&1 | tee "$FIX_LOG" || STDLIB_EXIT=$?
     if [[ "$STDLIB_EXIT" -eq 0 ]]; then
       FIX_SUMMARY+="FIXED: stdlib go $FIX_VER for ${CVES[*]}"$'\n'
       FIXED_COUNT=$((FIXED_COUNT + 1))
@@ -117,15 +126,14 @@ while IFS=$'\t' read -r TYPE PKG FIX_VER CVE_CSV _SEVERITY; do
     fi
   else
     EXIT_CODE=0
-    FIX_OUTPUT=$("$SCRIPT_DIR/fix-package.sh" "$STATE_FILE" "$PKG" "$FIX_VER" "${CVES[@]}" 2>&1) || EXIT_CODE=$?
-    printf '%s\n' "$FIX_OUTPUT"
+    "$SCRIPT_DIR/fix-package.sh" "$STATE_FILE" "$PKG" "$FIX_VER" "${CVES[@]}" 2>&1 | tee "$FIX_LOG" || EXIT_CODE=$?
     case $EXIT_CODE in
       0)
         FIX_SUMMARY+="FIXED: $PKG v$FIX_VER for ${CVES[*]}"$'\n'
         FIXED_COUNT=$((FIXED_COUNT + 1))
         ;;
       2|3)
-        REASON=$(echo "$FIX_OUTPUT" | grep "^NEEDS_REVIEW:" || echo "NEEDS_REVIEW: $PKG — exit code $EXIT_CODE")
+        REASON=$(grep "^NEEDS_REVIEW:" "$FIX_LOG" || echo "NEEDS_REVIEW: $PKG — exit code $EXIT_CODE")
         FIX_SUMMARY+="$REASON"$'\n'
         REVIEW_COUNT=$((REVIEW_COUNT + 1))
         ;;
@@ -135,33 +143,30 @@ while IFS=$'\t' read -r TYPE PKG FIX_VER CVE_CSV _SEVERITY; do
         ;;
     esac
   fi
+  rm -f "$FIX_LOG"
 done <<< "$CVE_LINES"
 
-# Run tests
-banner "Phase 1: Verify"
+# Verify
+echo ""
 echo "Running unit tests..."
 make unit || echo "WARNING: make unit failed"
-
-echo ""
 echo "Final scan..."
-"$SCRIPT_DIR/scan.sh" "$STATE_FILE" 2>/dev/null || true
+FINAL_SCAN=$("$SCRIPT_DIR/scan.sh" "$STATE_FILE" 2>&1) || true
+printf '%s\n' "$FINAL_SCAN"
 
-# --- Phase 2: Agent Review ---
+# Agent review (pass scan output to avoid re-scanning)
+banner "Agent Review"
+"$SCRIPT_DIR/review.sh" "$STATE_FILE" "$FIX_SUMMARY" "$FINAL_SCAN" || true
 
-banner "Phase 2: Agent Review"
-"$SCRIPT_DIR/review.sh" "$STATE_FILE" "$FIX_SUMMARY" || true
+# --- Summary ---
 
-# --- Phase 3: Summary ---
-
-banner "Summary"
+banner "Summary: $(basename "$REPO")/$BRANCH"
 
 # shellcheck source=/dev/null
 source "$STATE_FILE"
 
-echo "Fixed: $FIXED_COUNT packages"
-echo "Needs review: $REVIEW_COUNT packages"
-echo ""
-echo "$FIX_SUMMARY"
+echo "Fixed: $FIXED_COUNT, Needs review: $REVIEW_COUNT"
+printf '%s' "$FIX_SUMMARY"
 
 COMMIT_COUNT=$(git --no-pager log "origin/$BRANCH"..HEAD --oneline 2>/dev/null | wc -l)
 if [[ "$COMMIT_COUNT" -gt 0 ]]; then

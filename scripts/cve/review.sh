@@ -9,8 +9,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 source "$SCRIPT_DIR/lib.sh"
 
-STATE_FILE="${1:?Usage: review.sh STATE_FILE FIX_SUMMARY}"
+STATE_FILE="${1:?Usage: review.sh STATE_FILE FIX_SUMMARY [SCAN_OUTPUT]}"
 FIX_SUMMARY="${2:?Missing FIX_SUMMARY}"
+CURRENT_SCAN="${3:-}"
 load_state "$STATE_FILE"
 
 PROMPT_TEMPLATE="$SCRIPT_DIR/review-prompt.md"
@@ -19,14 +20,14 @@ if [[ ! -f "$PROMPT_TEMPLATE" ]]; then
   exit 1
 fi
 
-banner "Agent Review"
-
 # --- Pre-fetch evidence ---
 
-# Current scan state
-echo "Running scan for review evidence..."
-# shellcheck disable=SC2119 # no-args call is intentional (default table format)
-CURRENT_SCAN=$(run_grype 2>&1) || CURRENT_SCAN="(scan failed)"
+# Use provided scan output, or run a fresh scan
+if [[ -z "$CURRENT_SCAN" ]]; then
+  echo "Running scan for review evidence..."
+  # shellcheck disable=SC2119
+  CURRENT_SCAN=$(run_grype 2>&1) || CURRENT_SCAN="(scan failed)"
+fi
 
 # Locate info for any NEEDS_REVIEW packages
 LOCATE_OUTPUT=""
@@ -41,7 +42,7 @@ if [[ -z "$LOCATE_OUTPUT" ]]; then
 fi
 
 # --- Build prompt ---
-export BRANCH FIX_SUMMARY CURRENT_SCAN LOCATE_OUTPUT SHIPYARD_GO_VERSION
+export REPO BRANCH FIX_SUMMARY CURRENT_SCAN LOCATE_OUTPUT SHIPYARD_GO_VERSION
 export CVE_SCRIPTS="$SCRIPT_DIR" STATE_FILE
 PROMPT=$(envsubst < "$PROMPT_TEMPLATE")
 

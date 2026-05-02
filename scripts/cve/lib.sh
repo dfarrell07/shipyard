@@ -139,10 +139,8 @@ insert_grype_ignore() {
   fi
 }
 
-# Print a section banner
+# Print a section header
 banner() {
   echo ""
-  echo "========================================"
-  echo "$1"
-  echo "========================================"
+  echo "--- $1 ---"
 }

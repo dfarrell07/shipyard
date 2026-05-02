@@ -1,6 +1,6 @@
-# CVE Fix Review: ${BRANCH}
+# CVE Fix Review: ${REPO} ${BRANCH}
 
-You are reviewing CVE fix results for Submariner on ${BRANCH}.
+You are reviewing CVE fix results for ${REPO} on ${BRANCH}.
 The deterministic phase has already attempted to fix all CVEs.
 All evidence has been pre-fetched below.
 
