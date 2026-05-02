@@ -20,6 +20,10 @@ for arg in "$@"; do
     *)
       # Expand tilde
       arg="${arg/#\~/$HOME}"
+      # Try sibling directory for bare names (e.g., "subctl" -> "../subctl")
+      if [[ "$arg" != */* ]] && [[ -d "../$arg" ]]; then
+        arg="../$arg"
+      fi
       if [[ "$arg" == /* ]] || [[ "$arg" == ./* ]] || [[ "$arg" == ../* ]] || [[ -d "$arg" ]]; then
         [[ -n "$REPO" ]] && { echo "ERROR: Multiple repositories specified" >&2; exit 1; }
         REPO="$arg"
