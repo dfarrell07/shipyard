@@ -92,11 +92,6 @@ fi
 
 SHIPYARD_IMAGE="quay.io/submariner/shipyard-dapper-base:${SHIPYARD_TAG}"
 SHIPYARD_GO_VERSION="unknown"
-if [[ -n "$CONTAINER_CMD" ]]; then
-  if $CONTAINER_CMD pull "$SHIPYARD_IMAGE" >/dev/null 2>&1; then
-    SHIPYARD_GO_VERSION=$($CONTAINER_CMD run --rm "$SHIPYARD_IMAGE" go version 2>/dev/null || echo "unknown")
-  fi
-fi
 
 # --- Branch setup (optional) ---
 ORIGINAL_REF=""
