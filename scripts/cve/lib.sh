@@ -49,7 +49,7 @@ run_grype() {
   if [[ -n "$CONTAINER_CMD" ]]; then
     if [[ "$fresh" == "true" ]]; then
       $CONTAINER_CMD volume create grype-db >/dev/null 2>&1 || true
-      $CONTAINER_CMD run --pull=missing --rm \
+      $CONTAINER_CMD run --pull=always --rm \
         -v grype-db:/root/.cache/grype anchore/grype:latest db update >&2 || true
     fi
     if $CONTAINER_CMD run --rm \
