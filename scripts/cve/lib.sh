@@ -6,7 +6,7 @@ state_file_path() {
   local repo_basename branch_sanitized
   repo_basename=$(basename "$1")
   branch_sanitized=$(echo "$2" | tr './' '-')
-  echo "/tmp/cve-fix-${repo_basename}-${branch_sanitized}.env"
+  echo "/tmp/cve-fix-${repo_basename}-${branch_sanitized}-$$.env"
 }
 
 # Load state from file, cd to repo

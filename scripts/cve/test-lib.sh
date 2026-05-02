@@ -30,8 +30,8 @@ trap 'rm -rf "$TMPD"' EXIT
 
 # === Pure functions ===
 echo "pure functions"
-check "state_file_path" test "$(state_file_path /x/shipyard release-0.23)" = "/tmp/cve-fix-shipyard-release-0-23.env"
-check "state_file_path devel" test "$(state_file_path /x/admiral devel)" = "/tmp/cve-fix-admiral-devel.env"
+check "state_file_path" bash -c "[[ $(state_file_path /x/shipyard release-0.23) == /tmp/cve-fix-shipyard-release-0-23-*.env ]]"
+check "state_file_path devel" bash -c "[[ $(state_file_path /x/admiral devel) == /tmp/cve-fix-admiral-devel-*.env ]]"
 check "abbrev github" test "$(abbreviate_package github.com/docker/docker)" = "docker/docker"
 check "abbrev x/" test "$(abbreviate_package golang.org/x/net)" = "x/net"
 check "abbrev helm" test "$(abbreviate_package helm.sh/helm/v3)" = "helm/v3"
