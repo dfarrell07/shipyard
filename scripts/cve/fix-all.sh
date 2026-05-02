@@ -151,11 +151,12 @@ echo ""
 echo "Running unit tests..."
 make unit || echo "WARNING: make unit failed"
 echo "Final scan..."
-"$SCRIPT_DIR/scan.sh" "$STATE_FILE" || true
+FINAL_SCAN=$("$SCRIPT_DIR/scan.sh" "$STATE_FILE" 2>&1) || true
+printf '%s\n' "$FINAL_SCAN"
 
-# Agent review
+# Agent review (pass scan output to avoid re-scanning)
 banner "Agent Review"
-"$SCRIPT_DIR/review.sh" "$STATE_FILE" "$FIX_SUMMARY" || true
+"$SCRIPT_DIR/review.sh" "$STATE_FILE" "$FIX_SUMMARY" "$FINAL_SCAN" || true
 
 # --- Summary ---
 

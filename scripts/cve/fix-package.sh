@@ -81,14 +81,7 @@ if [[ -n "$BREAKING" ]]; then
   exit 2
 fi
 
-# Verify fix: check that the package at the OLD version no longer appears
-make clean 2>/dev/null || true
-
-if [[ "$NEEDS_BUILD_FOR_SCAN" == "true" ]]; then
-  make BUILD_UPX=false build || echo "WARNING: Build failed, verifying source-level only" >&2
-fi
-
-# Check if the specific go.mod files we updated still have the old version
+# Verify fix: check that go.mod has the new version
 STILL_VULNERABLE=false
 while IFS= read -r GOMOD; do
   if grep -q "${PACKAGE}.*v${VERSION}" "$GOMOD" 2>/dev/null; then
