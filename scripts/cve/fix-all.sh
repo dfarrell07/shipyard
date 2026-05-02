@@ -36,11 +36,11 @@ cd "$REPO"
 
 echo ""
 echo "Cleaning build artifacts..."
-keepalive "clean" bash -c 'make clean >/dev/null 2>&1' || true
+make clean >/dev/null 2>&1 || true
 
 echo "Scanning for CVEs..."
 SCAN_LOG=$(mktemp)
-keepalive "scan" "$SCRIPT_DIR/scan.sh" "$STATE_FILE" --fresh --json > "$SCAN_LOG" || true
+"$SCRIPT_DIR/scan.sh" "$STATE_FILE" --fresh --json > "$SCAN_LOG" || true
 SCAN_JSON=$(cat "$SCAN_LOG")
 rm -f "$SCAN_LOG"
 
@@ -149,9 +149,9 @@ done <<< "$CVE_LINES"
 # Verify
 echo ""
 echo "Running unit tests..."
-keepalive "unit tests" make unit || echo "WARNING: make unit failed"
+make unit || echo "WARNING: make unit failed"
 echo "Final scan..."
-keepalive "final scan" "$SCRIPT_DIR/scan.sh" "$STATE_FILE" || true
+"$SCRIPT_DIR/scan.sh" "$STATE_FILE" || true
 
 # Agent review
 banner "Agent Review"
