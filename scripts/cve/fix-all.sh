@@ -35,8 +35,12 @@ source "$STATE_FILE"
 cd "$REPO"
 
 echo ""
-echo "Cleaning build artifacts..."
-make clean >/dev/null 2>&1 || true
+if [[ "$NEEDS_BUILD_FOR_SCAN" == "true" ]]; then
+  echo "Cleaning build artifacts..."
+  if ! make clean >/dev/null 2>&1; then
+    echo "WARNING: make clean failed. Continuing with existing artifacts."
+  fi
+fi
 
 echo "Scanning for CVEs..."
 SCAN_JSON=$("$SCRIPT_DIR/scan.sh" "$STATE_FILE" --fresh --json || true)
@@ -85,7 +89,7 @@ CVE_LINES=$(printf '%s\n' "$SCAN_JSON" | jq -r '
     pkg: .[0].pkg,
     type: .[0].type,
     fixedIn: (map(.fixedIn) | sort_by(split(".") | map(tonumber)) | last),
-    cves: map(.cve),
+    cves: (map(.cve) | unique),
     severity: .[0].severity
   }) |
   .[] |
@@ -150,7 +154,7 @@ if ! make unit; then
   REVIEW_COUNT=$((REVIEW_COUNT + 1))
 fi
 echo "Final scan..."
-FINAL_SCAN=$("$SCRIPT_DIR/scan.sh" "$STATE_FILE" 2>&1) || true
+FINAL_SCAN=$("$SCRIPT_DIR/scan.sh" "$STATE_FILE" --no-update --skip-build 2>&1) || true
 printf '%s\n' "$FINAL_SCAN"
 
 # Agent review (pass scan output to avoid re-scanning)

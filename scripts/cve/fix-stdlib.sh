@@ -30,7 +30,17 @@ if [[ "$OLD_MINOR" != "$NEW_MINOR" ]]; then
   exit 2
 fi
 
+# Check host Go version is sufficient
+HOST_GO=$(go version | grep -oP 'go\K[0-9]+\.[0-9]+\.[0-9]+')
+if [[ -n "$HOST_GO" ]] && [[ "$(printf '%s\n' "$HOST_GO" "$GO_VERSION" | sort -V | head -1)" == "$HOST_GO" ]] && [[ "$HOST_GO" != "$GO_VERSION" ]]; then
+  echo "NEEDS_REVIEW: stdlib — host Go $HOST_GO is older than required $GO_VERSION"
+  echo "Update Go: go install golang.org/dl/go${GO_VERSION}@latest && go${GO_VERSION} download"
+  echo "Or set GOTOOLCHAIN=auto to allow automatic toolchain downloads."
+  exit 2
+fi
+
 # Update go directive in all go.mod files
+echo "Updating go directive and tidying modules..."
 while IFS= read -r GOMOD; do
   MODDIR=$(dirname "$GOMOD")
   if [[ "$MODDIR" == "." ]]; then

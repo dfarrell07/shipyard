@@ -36,12 +36,15 @@ Review ALL CVE outcomes:
 
 ## Available Actions
 
-You can run these commands:
+ONLY use these scripts. Do NOT run go/git/sed commands directly.
 
 - `bash ${CVE_SCRIPTS}/fix-package.sh ${STATE_FILE} PACKAGE VERSION CVE_IDS...`
 - `bash ${CVE_SCRIPTS}/fix-stdlib.sh ${STATE_FILE} GO_VERSION CVE_IDS...`
 - `bash ${CVE_SCRIPTS}/ignore.sh ${STATE_FILE} PACKAGE CVE_ID SEVERITY "reason"`
 - `bash ${CVE_SCRIPTS}/scan.sh ${STATE_FILE}`
+
+If a script exits with NEEDS_REVIEW, do NOT attempt the same fix manually.
+Use ignore.sh to document it, or report it as UNRESOLVED.
 
 ## Output
 

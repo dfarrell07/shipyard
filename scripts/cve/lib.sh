@@ -33,44 +33,58 @@ detect_container_cmd() {
   fi
 }
 
-# Run grype scan via container or local install
-# Usage: run_grype [--fresh] [--json]
-# --fresh: create volume, pull latest image, update DB
+# Run grype scan via local install or container fallback
+# Usage: run_grype [--fresh] [--no-update] [--json]
+# --fresh: ensure DB is up-to-date (grype auto-updates if stale)
+# --no-update: skip DB update check (use after a recent --fresh scan)
 # --json: output JSON instead of table
 run_grype() {
-  local fresh=false output_format="table"
+  local fresh=false no_update=false output_format="table"
   for arg in "$@"; do
     case "$arg" in
       --fresh) fresh=true ;;
+      --no-update) no_update=true ;;
       --json) output_format="json" ;;
     esac
   done
 
+  # Prefer local grype (fast, uses host-cached DB)
+  if [[ "$HAS_LOCAL_GRYPE" == "true" ]]; then
+    if [[ "$no_update" == "true" ]]; then
+      GRYPE_DB_AUTO_UPDATE=false GRYPE_DB_VALIDATE_AGE=false \
+        grype . --config .grype.yaml -o "$output_format"
+    else
+      grype . --config .grype.yaml -o "$output_format"
+    fi
+    return $?
+  fi
+
+  # Fall back to container
   if [[ -n "$CONTAINER_CMD" ]]; then
     if [[ "$fresh" == "true" ]]; then
       $CONTAINER_CMD volume create grype-db >/dev/null 2>&1 || true
-      $CONTAINER_CMD run --pull=always --rm \
-        -v grype-db:/root/.cache/grype anchore/grype:latest db update >&2 || true
+      echo "Updating vulnerability database (container)..." >&2
+      if ! $CONTAINER_CMD run --pull=missing --rm \
+        -v grype-db:/.cache/grype anchore/grype:latest db update >&2; then
+        echo "WARNING: DB update failed. Scan will use cached data." >&2
+      fi
     fi
-    if $CONTAINER_CMD run --rm \
-      -v grype-db:/root/.cache/grype \
+    local -a env_args=()
+    if [[ "$no_update" == "true" ]]; then
+      env_args=(-e GRYPE_DB_AUTO_UPDATE=false -e GRYPE_DB_VALIDATE_AGE=false)
+    fi
+    if $CONTAINER_CMD run --rm "${env_args[@]}" \
+      -v grype-db:/.cache/grype \
       -v "$(pwd)":/src \
       anchore/grype:latest /src --config /src/.grype.yaml -o "$output_format"; then
       return 0
     fi
-    echo "WARNING: Container scan failed, trying local grype..." >&2
+    echo "WARNING: Container scan failed." >&2
   fi
 
-  if [[ "$HAS_LOCAL_GRYPE" == "true" ]]; then
-    if [[ "$fresh" == "true" ]]; then
-      grype db update >&2
-    fi
-    grype . --config .grype.yaml -o "$output_format"
-  else
-    echo "ERROR: No scanner available." >&2
-    echo "  Install docker/podman or grype locally." >&2
-    return 1
-  fi
+  echo "ERROR: No scanner available." >&2
+  echo "  Install grype locally or docker/podman." >&2
+  return 1
 }
 
 # Abbreviate Go package path for commit messages

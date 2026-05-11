@@ -96,10 +96,8 @@ fi
 
 SHIPYARD_IMAGE="quay.io/submariner/shipyard-dapper-base:${SHIPYARD_TAG}"
 SHIPYARD_GO_VERSION="unknown"
-if [[ -n "$CONTAINER_CMD" ]]; then
-  if $CONTAINER_CMD pull "$SHIPYARD_IMAGE" >/dev/null 2>&1; then
-    SHIPYARD_GO_VERSION=$($CONTAINER_CMD run --rm "$SHIPYARD_IMAGE" go version 2>/dev/null || echo "unknown")
-  fi
+if [[ -n "$CONTAINER_CMD" ]] && [[ -n "$($CONTAINER_CMD image ls -q "$SHIPYARD_IMAGE" 2>/dev/null)" ]]; then
+  SHIPYARD_GO_VERSION=$($CONTAINER_CMD run --rm "$SHIPYARD_IMAGE" go version 2>/dev/null || echo "unknown")
 fi
 
 # --- Branch setup (optional) ---
@@ -116,6 +114,7 @@ if [[ "$SETUP_BRANCH" == "true" ]]; then
   ORIGINAL_REF=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
   [[ "$ORIGINAL_REF" == "HEAD" ]] && ORIGINAL_REF=$(git rev-parse HEAD)
 
+  echo "Fetching latest changes..."
   if ! GIT_SSH_COMMAND="ssh -o BatchMode=yes" git fetch 2>/dev/null; then
     echo "WARNING: git fetch failed. Continuing with cached remote state."
     FETCH_FAILED=true

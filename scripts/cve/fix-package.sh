@@ -43,6 +43,7 @@ K8S_BEFORE=$(grep -h 'k8s.io/client-go' $(find_gomods) 2>/dev/null | grep -oP 'v
 while IFS= read -r GOMOD; do
   MODDIR=$(dirname "$GOMOD")
   if grep -q "$PACKAGE" "$GOMOD" 2>/dev/null; then
+    echo "Updating $PACKAGE in $GOMOD..."
     if [[ "$MODDIR" == "." ]]; then
       go get "${PACKAGE}@v${VERSION}" && go mod tidy
     else

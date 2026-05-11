@@ -42,13 +42,13 @@ fi
 
 # Show dependency graph excerpt for each module containing the package
 echo ""
-echo "Dependency graph:"
+echo "Dependency graph (may download module metadata)..."
 for GOMOD in $FOUND_IN; do
   MODDIR=$(dirname "$GOMOD")
   if [[ "$MODDIR" == "." ]]; then
-    go mod graph 2>/dev/null | grep "$PACKAGE" | head -10 || true
+    timeout 30 go mod graph 2>/dev/null | grep "$PACKAGE" | head -10 || true
   else
     echo "($MODDIR)"
-    go -C "$MODDIR" mod graph 2>/dev/null | grep "$PACKAGE" | head -10 || true
+    timeout 30 go -C "$MODDIR" mod graph 2>/dev/null | grep "$PACKAGE" | head -10 || true
   fi
 done
