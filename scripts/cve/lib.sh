@@ -119,6 +119,7 @@ find_gomods() {
 
 # Remove artifacts added by go mod tidy from all go.mod files:
 # - toolchain directive (we pin Go version via Shipyard image, not toolchain)
+#   Uses sed because go mod edit has no -droptoolchain flag.
 # - consecutive blank lines (tidy sometimes adds extra whitespace)
 clean_gomod() {
   local gomod
