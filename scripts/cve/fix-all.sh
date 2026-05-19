@@ -18,7 +18,7 @@ cleanup() {
   kill -- -$$ 2>/dev/null || true
   # Dapper containers run in their own namespace and survive process group kill
   if [[ -n "${FIX_BRANCH:-}" ]]; then
-    docker ps --format '{{.ID}} {{.Image}}' 2>/dev/null | grep ":${FIX_BRANCH}" | awk '{print $1}' | xargs -r docker kill 2>/dev/null || true
+    docker ps --format '{{.ID}} {{.Image}}' 2>/dev/null | grep -F ":${FIX_BRANCH}" | awk '{print $1}' | xargs -r docker kill 2>/dev/null || true
   fi
   git checkout -- . 2>/dev/null || true
   rm -f "${STATE_FILE:-}"

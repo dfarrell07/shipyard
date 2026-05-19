@@ -42,7 +42,7 @@ K8S_BEFORE=$(grep -h 'k8s.io/client-go' $(find_gomods) 2>/dev/null | grep -oP 'v
 # Update in all go.mod files that contain this package
 while IFS= read -r GOMOD; do
   MODDIR=$(dirname "$GOMOD")
-  if grep -q "$PACKAGE" "$GOMOD" 2>/dev/null; then
+  if grep -qF "$PACKAGE" "$GOMOD" 2>/dev/null; then
     echo "Updating $PACKAGE in $GOMOD..."
     go -C "$MODDIR" get "${PACKAGE}@v${VERSION}" && go -C "$MODDIR" mod tidy
   fi
@@ -84,7 +84,7 @@ STILL_VULNERABLE=false
 while IFS= read -r GOMOD; do
   if grep -q "${PACKAGE}.*v${VERSION}" "$GOMOD" 2>/dev/null; then
     : # Updated to new version, good
-  elif grep -q "$PACKAGE" "$GOMOD" 2>/dev/null; then
+  elif grep -qF "$PACKAGE" "$GOMOD" 2>/dev/null; then
     echo "WARNING: $GOMOD still has old version of $PACKAGE"
     STILL_VULNERABLE=true
   fi

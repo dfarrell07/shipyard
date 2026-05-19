@@ -17,7 +17,7 @@ echo "=== Locating: $PACKAGE ==="
 # Find in all go.mod files
 FOUND_IN=""
 while IFS= read -r GOMOD; do
-  if grep -q "$PACKAGE" "$GOMOD" 2>/dev/null; then
+  if grep -qF "$PACKAGE" "$GOMOD" 2>/dev/null; then
     FOUND_IN="${FOUND_IN:+$FOUND_IN }$GOMOD"
   fi
 done < <(find_gomods)
@@ -46,5 +46,5 @@ echo "Dependency graph (may download module metadata)..."
 for GOMOD in $FOUND_IN; do
   MODDIR=$(dirname "$GOMOD")
   [[ "$MODDIR" != "." ]] && echo "($MODDIR)"
-  timeout 30 go -C "$MODDIR" mod graph 2>/dev/null | grep "$PACKAGE" | head -10 || true
+  timeout 30 go -C "$MODDIR" mod graph 2>/dev/null | grep -F "$PACKAGE" | head -10 || true
 done
