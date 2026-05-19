@@ -33,6 +33,10 @@ fi
 LOCATE_OUTPUT=""
 NEEDS_REVIEW_PKGS=$(echo "$FIX_SUMMARY" | grep "^NEEDS_REVIEW:" | sed 's/NEEDS_REVIEW: \([^ ]*\).*/\1/' || true)
 for PKG in $NEEDS_REVIEW_PKGS; do
+  if [[ "$PKG" != *.* ]]; then
+    LOCATE_OUTPUT+="$PKG: see fix output above (not a Go module path)."$'\n\n'
+    continue
+  fi
   LOCATE_OUTPUT+="$(bash "$SCRIPT_DIR/locate.sh" "$STATE_FILE" "$PKG" 2>&1 || true)"
   LOCATE_OUTPUT+=$'\n\n'
 done
