@@ -43,13 +43,8 @@ fi
 echo "Updating go directive and tidying modules..."
 while IFS= read -r GOMOD; do
   MODDIR=$(dirname "$GOMOD")
-  if [[ "$MODDIR" == "." ]]; then
-    go mod edit -go="${GO_VERSION}"
-    go mod tidy
-  else
-    go -C "$MODDIR" mod edit -go="${GO_VERSION}"
-    go -C "$MODDIR" mod tidy
-  fi
+  go -C "$MODDIR" mod edit -go="${GO_VERSION}"
+  go -C "$MODDIR" mod tidy
 done < <(find_gomods)
 
 clean_gomod

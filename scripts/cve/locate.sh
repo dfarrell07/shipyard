@@ -45,10 +45,6 @@ echo ""
 echo "Dependency graph (may download module metadata)..."
 for GOMOD in $FOUND_IN; do
   MODDIR=$(dirname "$GOMOD")
-  if [[ "$MODDIR" == "." ]]; then
-    timeout 30 go mod graph 2>/dev/null | grep "$PACKAGE" | head -10 || true
-  else
-    echo "($MODDIR)"
-    timeout 30 go -C "$MODDIR" mod graph 2>/dev/null | grep "$PACKAGE" | head -10 || true
-  fi
+  [[ "$MODDIR" != "." ]] && echo "($MODDIR)"
+  timeout 30 go -C "$MODDIR" mod graph 2>/dev/null | grep "$PACKAGE" | head -10 || true
 done

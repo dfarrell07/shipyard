@@ -44,11 +44,7 @@ while IFS= read -r GOMOD; do
   MODDIR=$(dirname "$GOMOD")
   if grep -q "$PACKAGE" "$GOMOD" 2>/dev/null; then
     echo "Updating $PACKAGE in $GOMOD..."
-    if [[ "$MODDIR" == "." ]]; then
-      go get "${PACKAGE}@v${VERSION}" && go mod tidy
-    else
-      go -C "$MODDIR" get "${PACKAGE}@v${VERSION}" && go -C "$MODDIR" mod tidy
-    fi
+    go -C "$MODDIR" get "${PACKAGE}@v${VERSION}" && go -C "$MODDIR" mod tidy
   fi
 done < <(find_gomods)
 
