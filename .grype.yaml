@@ -15,6 +15,23 @@ ignore:
   - vulnerability: GO-2026-5024
     package:
       name: golang.org/x/sys
+
+  # x/text >=v0.39.0 requires Go 1.25.0 in tools/go.mod. Team review needed to bump Go version constraint.
+  - vulnerability: GO-2026-5970
+    package:
+      name: golang.org/x/text
+
+  # x/mod >=v0.40.0 requires Go 1.25.0 in tools/go.mod. Team review needed to bump Go version constraint.
+  - vulnerability: GO-2026-6180
+    package:
+      name: golang.org/x/mod
+
+  # x/mod >=v0.40.0 requires Go 1.25.0 in tools/go.mod. Team review needed to bump Go version constraint.
+  - vulnerability: GO-2026-6179
+    package:
+      name: golang.org/x/mod
 exclude:
   # Exclude git-ignored ovn-kubernetes directory
   - "./ovn-kubernetes/**"
+  # Exclude agent worktrees (git-ignored, not part of the build)
+  - "./.claude/worktrees/**"
