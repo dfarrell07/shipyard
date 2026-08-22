@@ -14,3 +14,5 @@ ignore:
 exclude:
   # Exclude git-ignored ovn-kubernetes directory
   - "./ovn-kubernetes/**"
+  # Exclude agent worktrees (git-ignored, not part of the build)
+  - "./.claude/worktrees/**"
