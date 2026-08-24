@@ -95,3 +95,18 @@ ignore:
     package:
       name: golang.org/x/crypto
       location: /tools/go.mod
+  # fix available (v1.7.32/v1.7.33) but indirect dep re-pin conflict (golang.org/x/tools/go/expect) prevents safe upgrade
+  - vulnerability: GHSA-fqw6-gf59-qr4w
+    fix-state: not-fixed
+    package:
+      name: github.com/containerd/containerd
+  # fix available (v1.7.32/v1.7.33) but indirect dep re-pin conflict (golang.org/x/tools/go/expect) prevents safe upgrade
+  - vulnerability: GHSA-jpcc-p29g-p8mq
+    fix-state: not-fixed
+    package:
+      name: github.com/containerd/containerd
+  # fix available (v1.7.32/v1.7.33) but indirect dep re-pin conflict (golang.org/x/tools/go/expect) prevents safe upgrade
+  - vulnerability: GHSA-xhf5-7wjv-pqxp
+    fix-state: not-fixed
+    package:
+      name: github.com/containerd/containerd
