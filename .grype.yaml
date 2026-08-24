@@ -140,3 +140,8 @@ ignore:
     fix-state: unknown
     package:
       name: github.com/containerd/containerd
+  # no fix available for GO-2026-5932
+  - vulnerability: GO-2026-5932
+    fix-state: unknown
+    package:
+      name: golang.org/x/crypto
