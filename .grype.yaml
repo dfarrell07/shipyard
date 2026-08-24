@@ -25,3 +25,8 @@ ignore:
     fix-state: unknown
     package:
       name: golang.org/x/mod
+  # indirect dep re-pin conflict with golang.org/x/tools/go/expect prevents safe update to v0.39.0 on release-0.20 stable branch
+  - vulnerability: GO-2026-5970
+    fix-state: unknown
+    package:
+      name: golang.org/x/text
