@@ -125,3 +125,18 @@ ignore:
     fix-state: unknown
     package:
       name: github.com/klauspost/compress
+  # no fix available for GO-2026-5064 GO-2026-5338 GO-2026-5622 in containerd v1.7.x
+  - vulnerability: GO-2026-5064
+    fix-state: unknown
+    package:
+      name: github.com/containerd/containerd
+  # no fix available for GO-2026-5064 GO-2026-5338 GO-2026-5622 in containerd v1.7.x
+  - vulnerability: GO-2026-5338
+    fix-state: unknown
+    package:
+      name: github.com/containerd/containerd
+  # no fix available for GO-2026-5064 GO-2026-5338 GO-2026-5622 in containerd v1.7.x
+  - vulnerability: GO-2026-5622
+    fix-state: unknown
+    package:
+      name: github.com/containerd/containerd
