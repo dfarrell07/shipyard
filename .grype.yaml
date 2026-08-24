@@ -5,6 +5,3 @@ exclude:
   - "**/ovn-kubernetes/**"
 
 ignore:
-  - vulnerability: GHSA-5xqw-8hwv-wg92
-    package:
-      name: helm.sh/helm/v3
