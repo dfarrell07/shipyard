@@ -110,3 +110,18 @@ ignore:
     fix-state: not-fixed
     package:
       name: github.com/containerd/containerd
+  # fix available (v0.11.0) but indirect dep re-pin conflict (golang.org/x/tools/go/expect) prevents safe upgrade
+  - vulnerability: GHSA-pmwq-pjrm-6p5r
+    fix-state: not-fixed
+    package:
+      name: github.com/in-toto/in-toto-golang
+  # fix available (v1.41.0) but go mod tidy in tools/go.mod triggers moby/buildkit@latest (v0.32.2) requiring Go 1.26; blocked by toolchain constraint
+  - vulnerability: GHSA-mh2q-q3fh-2475
+    fix-state: not-fixed
+    package:
+      name: go.opentelemetry.io/otel
+  # fix available (v1.18.7) but indirect dep re-pin conflict (golang.org/x/tools/go/expect) prevents safe upgrade
+  - vulnerability: GO-2026-5841
+    fix-state: unknown
+    package:
+      name: github.com/klauspost/compress
