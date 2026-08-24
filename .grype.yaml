@@ -15,3 +15,13 @@ ignore:
   - vulnerability: CVE-2021-22570
     package:
       name: google.golang.org/protobuf
+  # tools/go.mod dependency constraints from golangci-lint prevent update to v0.40.0; fix not applicable on release-0.20 stable branch
+  - vulnerability: GO-2026-6180
+    fix-state: unknown
+    package:
+      name: golang.org/x/mod
+  # tools/go.mod dependency constraints from golangci-lint prevent update to v0.40.0; fix not applicable on release-0.20 stable branch
+  - vulnerability: GO-2026-6179
+    fix-state: unknown
+    package:
+      name: golang.org/x/mod
