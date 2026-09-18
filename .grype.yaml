@@ -4,6 +4,11 @@ ignore:
   - vulnerability: GO-2026-5024
     package:
       name: golang.org/x/sys
+  # No fix available for github.com/docker/docker.
+  - vulnerability: GHSA-pxq6-2prw-chj9
+    fix-state: not-fixed
+    package:
+      name: github.com/docker/docker
 exclude:
   # Exclude git-ignored ovn-kubernetes directory
   - "./ovn-kubernetes/**"
