@@ -38,9 +38,9 @@ a release flipped to prerelease. None of these happens today.
 
 ## Codex reviews (codex:work, independent)
 
-- `delegates/a-codex-work.md`: EQUIVALENT-WITH-CAVEATS. The caveats are
+- `delegates/a-codex-work.txt`: EQUIVALENT-WITH-CAVEATS. The caveats are
   the manual cases above.
-- `delegates/b-codex-work.md`: ADOPT-WITH-CHANGES.
+- `delegates/b-codex-work.txt`: ADOPT-WITH-CHANGES.
 
 Checked by hand:
 
