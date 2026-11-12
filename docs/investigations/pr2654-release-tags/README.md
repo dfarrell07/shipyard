@@ -160,3 +160,7 @@ PR with five commits: 8d321ed4, d69082dd, 557bb997, d7e31e9d (Stephen
 Kitt) and 62be7b35 "Simplify the remote tag lookup" (+7/-11: no
 temporary repository, release-note fix, valid tag for the lookup
 failure test). CI started on 62be7b35.
+
+On 2026-11-12 the follow-up message was reworded to mention the release-note
+and test marker changes (tree unchanged), force-pushed with lease as
+`3402b904`, and the PR description was updated to describe the tag lookup.
