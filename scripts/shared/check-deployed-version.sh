@@ -24,7 +24,9 @@ required=$(jq -er '
         if .kind == "Submariner" then
             "daemonset/submariner-gateway", "daemonset/submariner-routeagent",
             (if (.spec.globalCIDR // "") != "" then "daemonset/submariner-globalnet" else empty end)
-        else "deployment/submariner-lighthouse-agent", "deployment/submariner-lighthouse-coredns" end] | unique end' \
+        else empty end,
+        (if .kind == "ServiceDiscovery" or .spec.serviceDiscoveryEnabled == true then
+            "deployment/submariner-lighthouse-agent", "deployment/submariner-lighthouse-coredns" else empty end)] | unique end' \
     <<< "$installed")
 
 check_images() {

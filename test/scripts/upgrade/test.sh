@@ -43,12 +43,27 @@ EOF
 cat > "$fixture/bin/kubectl" <<'EOF'
 #!/usr/bin/env bash
 [[ ! -f "$FIXTURE/kube-error" ]] || exit 1
+context= namespace= resource= timeout=
+args=("$@")
+for ((i=0; i < $#; i++)); do
+    case "${args[i]}" in
+        --context) context=${args[i+1]} ;;
+        --namespace|-n) namespace=${args[i+1]} ;;
+        status) resource=${args[i+1]} ;;
+        --timeout=*) timeout=${args[i]#--timeout=} ;;
+    esac
+done
+printf '%s\n' "$context" >> "$FIXTURE/kubectl-contexts"
 if [[ " $* " == *' rollout status '* ]]; then
-    [[ ! -f "$FIXTURE/rollout-error" ]] || exit 1
+    printf '%s\t%s\t%s\n' "$resource" "$namespace" "$context" >> "$FIXTURE/rollout-calls"
+    [[ "$timeout" =~ ^[1-9][0-9]*s$ ]] || { echo "Rollout without a positive timeout: $*" >&2; exit 1; }
+    printf '%s\n' "${timeout%s}" >> "$FIXTURE/rollout-timeouts"
+    [[ ! -f "$FIXTURE/rollout-error" || $(cat "$FIXTURE/rollout-error") != "$resource" ]] || exit 1
     [[ ! -f "$FIXTURE/change-after-rollout" ]] || touch "$FIXTURE/wrong-final-image"
     exit 0
 fi
 printf '%s\n' "$*" > "$FIXTURE/kubectl-args"
+[[ "$namespace" == submariner-operator ]] || { echo "Unexpected namespace: $*" >&2; exit 1; }
 if [[ " $* " == *' get submariners,servicediscoveries '* ]]; then
     cat "$FIXTURE/installed.json"
 elif [[ -f "$FIXTURE/pending-image" || -f "$FIXTURE/wrong-final-image" ]]; then
@@ -71,6 +86,16 @@ expect_failure() {
         echo "Expected failure: $*" >&2
         exit 1
     fi
+}
+
+expect_rollouts() {
+    local context=$1 resource
+    shift
+    for resource in "$@"; do
+        printf '%s\tsubmariner-operator\t%s\n' "$resource" "$context"
+    done | sort > "$fixture/expected-rollouts"
+    sort "$fixture/rollout-calls" > "$fixture/actual-rollouts"
+    diff -u "$fixture/expected-rollouts" "$fixture/actual-rollouts"
 }
 
 printf '0123456789abcdef0123456789abcdef01234567\trefs/tags/%s\n' \
@@ -130,8 +155,9 @@ rm "$fixture/git-error" "$fixture/failed-output"
 echo '' > "$fixture/tags"
 expect_failure "$scripts/resolve-upgrade-baseline.sh" devel
 
-# Exercise the actual baseline recipe: a target-phase image setting must not leak.
-printf '0123456789abcdef0123456789abcdef01234567\trefs/tags/v0.22.2\n' > "$fixture/tags"
+# Exercise the actual baseline recipe: a target-phase image setting must not leak,
+# and a newer minor must not be selected for a release branch.
+printf '0123456789abcdef0123456789abcdef01234567\trefs/tags/%s\n' v0.22.2 v0.24.2 > "$fixture/tags"
 cat > "$fixture/bin/recursive-make" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$@" > "$FIXTURE/baseline-make-args"
@@ -139,9 +165,8 @@ EOF
 chmod +x "$fixture/bin/recursive-make"
 make --no-print-directory --file "$repo/Makefile.inc" SHIPYARD_DIR="$repo" SCRIPTS_DIR="$scripts" \
     BASE_BRANCH=release-0.22 SUBCTL_IMAGE_VERSION=release-0.22 MAKE="$fixture/bin/recursive-make" deploy-latest
-grep -qx 'SUBCTL_VERSION=v0.22.2' "$fixture/baseline-make-args"
-grep -qx 'RELEASED_SUBCTL=true' "$fixture/baseline-make-args"
-grep -qx 'SUBCTL_IMAGE_VERSION=' "$fixture/baseline-make-args"
+[[ $(cat "$fixture/baseline-make-args") == "$(printf '%s\n' -o images -o preload-images deploy SUBCTL_VERSION=v0.22.2 \
+    RELEASED_SUBCTL=true SUBCTL_IMAGE_VERSION= IMAGE_TAG=subctl LOCAL_COMPONENTS= using=)" ]]
 
 # Assert image tags rather than embedded binary versions, and ignore test helpers.
 echo '{"items":[{"kind":"Submariner","spec":{}}]}' > "$fixture/installed.json"
@@ -154,37 +179,61 @@ cat > "$fixture/components.json" <<'EOF'
 ]}
 EOF
 cp "$fixture/components.json" "$fixture/healthy-components.json"
+workloads=(deployment/submariner-operator daemonset/submariner-gateway daemonset/submariner-routeagent)
 "$scripts/check-deployed-version.sh" v0.22.2 cluster2
+expect_rollouts cluster2 "${workloads[@]}"
 [[ $(cat "$fixture/kubectl-args") == '--context cluster2 get deployments,daemonsets --namespace submariner-operator --output json' ]]
+# Rollouts share the configured time budget.
+: > "$fixture/rollout-timeouts"
+VERSION_CHECK_TIMEOUT=30 "$scripts/check-deployed-version.sh" v0.22.2
+[[ $(wc -l < "$fixture/rollout-timeouts") -eq ${#workloads[@]} && $(sort -n "$fixture/rollout-timeouts" | tail -n1) -le 30 ]]
 touch "$fixture/pending-image"
+: > "$fixture/sleep-calls"
 VERSION_CHECK_TIMEOUT=2 VERSION_CHECK_INTERVAL=0 "$scripts/check-deployed-version.sh" 0.22.2
 [[ ! -f "$fixture/pending-image" ]]
+[[ $(cat "$fixture/sleep-calls") == 0 ]]
 touch "$fixture/change-after-rollout"
 expect_failure "$scripts/check-deployed-version.sh" 0.22.2
 rm "$fixture/change-after-rollout" "$fixture/wrong-final-image"
 
-# A partial list during reconciliation must not pass, even if all visible tags match.
-jq 'del(.items[1])' "$fixture/healthy-components.json" > "$fixture/components.json"
+# Lighthouse is required before the operator creates its ServiceDiscovery CR.
+echo '{"items":[{"kind":"Submariner","spec":{"serviceDiscoveryEnabled":true}}]}' > "$fixture/installed.json"
 expect_failure "$scripts/check-deployed-version.sh" 0.22.2
-cp "$fixture/healthy-components.json" "$fixture/components.json"
-echo '{"items":[{"kind":"Submariner","spec":{"globalCIDR":"242.0.0.0/24"}}]}' > "$fixture/installed.json"
-expect_failure "$scripts/check-deployed-version.sh" 0.22.2
-echo '{"items":[{"kind":"ServiceDiscovery","spec":{}}]}' > "$fixture/installed.json"
-expect_failure "$scripts/check-deployed-version.sh" 0.22.2
-# Service discovery alone legitimately has no gateway or route-agent.
-jq '.items |= map(select(.metadata.name == "submariner-operator")) |
-    .items += ["submariner-lighthouse-agent", "submariner-lighthouse-coredns"] | .items |= map(
+jq '.items += ["submariner-lighthouse-agent", "submariner-lighthouse-coredns"] | .items |= map(
         if type == "string" then {kind:"Deployment",metadata:{name:.},
             spec:{template:{spec:{containers:[{image:"quay.io/submariner/lighthouse:0.22.2"}]}}}} else . end)' \
-    "$fixture/healthy-components.json" > "$fixture/components.json"
+    "$fixture/healthy-components.json" > "$fixture/discovery-components.json"
+cp "$fixture/discovery-components.json" "$fixture/components.json"
 "$scripts/check-deployed-version.sh" 0.22.2
+# Service discovery alone legitimately has no gateway or route-agent.
+echo '{"items":[{"kind":"ServiceDiscovery","spec":{}}]}' > "$fixture/installed.json"
+jq '.items |= map(select(.kind == "Deployment"))' "$fixture/discovery-components.json" > "$fixture/components.json"
+"$scripts/check-deployed-version.sh" 0.22.2
+
+# Every required workload must be present and complete its rollout.
+echo '{"items":[{"kind":"Submariner","spec":{"globalCIDR":"242.0.0.0/24"}},{"kind":"ServiceDiscovery","spec":{}}]}' \
+    > "$fixture/installed.json"
+jq '.items += [{kind:"DaemonSet",metadata:{name:"submariner-globalnet"},
+    spec:{template:{spec:{containers:[{image:"quay.io/submariner/submariner-globalnet:0.22.2"}]}}}}]' \
+    "$fixture/discovery-components.json" > "$fixture/all-components.json"
+cp "$fixture/all-components.json" "$fixture/components.json"
+workloads+=(daemonset/submariner-globalnet deployment/submariner-lighthouse-agent deployment/submariner-lighthouse-coredns)
+: > "$fixture/rollout-calls"
+"$scripts/check-deployed-version.sh" 0.22.2 cluster2
+expect_rollouts cluster2 "${workloads[@]}"
+for resource in "${workloads[@]}"; do
+    jq --arg name "${resource#*/}" '.items |= map(select(.metadata.name != $name))' \
+        "$fixture/all-components.json" > "$fixture/components.json"
+    expect_failure "$scripts/check-deployed-version.sh" 0.22.2
+    cp "$fixture/all-components.json" "$fixture/components.json"
+    printf '%s\n' "$resource" > "$fixture/rollout-error"
+    expect_failure "$scripts/check-deployed-version.sh" 0.22.2
+    rm "$fixture/rollout-error"
+done
 echo '{"items":[]}' > "$fixture/installed.json"
 expect_failure "$scripts/check-deployed-version.sh" 0.22.2
 echo '{"items":[{"kind":"Submariner","spec":{}}]}' > "$fixture/installed.json"
 cp "$fixture/healthy-components.json" "$fixture/components.json"
-touch "$fixture/rollout-error"
-expect_failure "$scripts/check-deployed-version.sh" 0.22.2
-rm "$fixture/rollout-error"
 expect_failure "$scripts/check-deployed-version.sh" 0.24.2
 jq '.items[1].spec.template.spec.containers[0].image = "quay.io/submariner/submariner-route-agent:0.24.2"' \
     "$fixture/components.json" > "$fixture/updated.json"
@@ -251,11 +300,13 @@ deploytool_prereqs() {
 EOF
 rm "$fixture/kube-error"
 cp "$fixture/healthy-components.json" "$fixture/components.json"
+: > "$fixture/kubectl-contexts"
 PATH="$fixture/local-bin:$PATH" RELEASED_SUBCTL=true SUBCTL_VERSION=v0.22.2 SUBCTL_IMAGE_VERSION=release-0.22 \
     PROVIDER=fixture DAPPER_OUTPUT="$fixture/output" SCRIPTS_DIR="$fixture/scripts" \
     "$scripts/deploy.sh"
 [[ $(cat "$fixture/active-version") == 'subctl version: v0.22.2' ]]
 [[ $(cat "$fixture/active-path") == "$fixture/output/released-subctl/bin/subctl" ]]
+[[ $(sort -u "$fixture/kubectl-contexts") == $'cluster1\ncluster2' ]]
 [[ $(cat "$fixture/kubectl-args") == '--context cluster2 get deployments,daemonsets --namespace submariner-operator --output json' ]]
 
 # Reject a successful installer that produced the wrong version.
