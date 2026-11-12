@@ -1,0 +1,5 @@
+VERDICT: CLEAN
+
+No qualifying defects found. Resolver checks against local release tags, retry/error scenarios, and ShellCheck passed.
+
+The full regression script could not run because the read-only sandbox blocks temporary-directory creation. No files or git state were changed.

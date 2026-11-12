@@ -1,0 +1,9 @@
+VERDICT: ISSUES 1
+
+low, test/scripts/upgrade/test.sh:129: The partial-output case only exercises persistent failure because git-error remains set. It passes even if failed-attempt output contaminates a later successful lookup.
+
+Reproduction: Mutate the resolver to accumulate each attempt’s stdout in refs, retaining its existing retry and final-failure logic. All existing resolver cases and assertions passed in an in-memory replay. Then return refs/tags/v0.22.99 with exit 22 on attempt one and only refs/tags/v0.22.2 with exit 0 on attempt two. The mutant incorrectly selects v0.22.99; HEAD correctly selects v0.22.2.
+
+Suggested fix: Add a transient partial-output case with distinct failed and successful responses. Assert that only the successful response determines the baseline.
+
+Validation limitation: The read-only sandbox prevented running the full test script; mutation checks ran in memory.

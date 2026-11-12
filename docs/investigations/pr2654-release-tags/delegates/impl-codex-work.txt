@@ -1,0 +1,30 @@
+VERDICT: DONE
+
+scripts/shared/resolve-upgrade-baseline.sh:29: Direct repository lookup, prefix-only tag parsing, and three attempts with increasing delays.
+test/scripts/upgrade/test.sh:16: Strict Git stub, sleep stub, attempt tracking, and all requested regression cases.
+release-notes/20261006-upgrade-baseline.md:7: Documented stable-tag publishing and lookup failures after retries.
+
+PASS (exit 0): test/scripts/upgrade/test.sh
+Final output: Upgrade baseline regression tests passed
+
+PASS (exit 0): bash -n scripts/shared/resolve-upgrade-baseline.sh
+Output: empty
+
+PASS (exit 0): bash -n test/scripts/upgrade/test.sh
+Output: empty
+
+PASS (exit 0): shellcheck scripts/shared/resolve-upgrade-baseline.sh test/scripts/upgrade/test.sh
+Output: empty
+
+PASS (exit 0, real network): scripts/shared/resolve-upgrade-baseline.sh release-0.22
+Upgrade baseline for release-0.22: v0.22.2
+v0.22.2
+
+PASS (exit 0, real network): scripts/shared/resolve-upgrade-baseline.sh devel
+Upgrade baseline for devel: v0.25.0
+v0.25.0
+
+PASS (exit 0): git diff --check
+Output: empty
+
+Only the three permitted files changed. No commits, staging, ref changes, or pushes.

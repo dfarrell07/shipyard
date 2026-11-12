@@ -1,0 +1,3 @@
+VERDICT: CLEAN
+
+No defects meeting the requested bar found. test/scripts/upgrade/test.sh passed in full. Tracked files and git state remain unchanged.

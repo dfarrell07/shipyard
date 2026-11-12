@@ -77,3 +77,32 @@ authorship) and add a follow-up commit that:
 Keep: the exact `UPGRADE_BASELINE_VERSION` override (it covers the manual
 edge cases), numeric ordering, the fallback for an unreleased minor, and
 the jq dependency, which the resolver still uses.
+
+## Implementation (2026-11-11, local only, not pushed)
+
+On `fix-upgrade-baseline` (worktree `.worktrees/issue-2635/shipyard`):
+
+- `d7e31e9d` Find releases by checking remote tags (Stephen Kitt,
+  fast-forwarded from his branch).
+- `e2a5ef9e` Harden remote tag lookup for upgrade baselines. Codex
+  (codex:work) implemented the five fixes; transcript in
+  `delegates/impl-codex-work.txt`. Orchestrator changes: the git stub
+  answers `rev-parse --short=12 HEAD` for Makefile.versions instead of
+  Codex's fake `SHIPYARD_DIR` with symlinks. Mutation checks
+  (`$NF` parsing, a single attempt, dropping `--refs`, accumulating
+  failed-attempt output) all fail the suite.
+
+## Adversarial panels (codex:work)
+
+- Round 1 (`panels/r1`; read-only sandbox, so reviewers could not run
+  the full suite): two CLEAN, one low finding. The partial-output test
+  only covered persistent failure, so output leaking from a failed
+  attempt into a later successful one went untested. Confirmed with an
+  accumulate mutant. Fixed: failed attempts now print distinct output
+  (`v0.22.99`), and the transient case asserts that `v0.22.10` is still
+  selected.
+- Round 2 (`panels/r2`; fresh reviewers in a disposable detached
+  worktree that could run the suite): all three CLEAN. The suite passes
+  directly and in the Dapper base container, nine resolver mutants were
+  caught, and all 81 stable tags map to published non-prerelease
+  releases with subctl assets. No tracked files were changed.

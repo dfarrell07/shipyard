@@ -1,0 +1,5 @@
+VERDICT: CLEAN
+
+No defects meeting the requested bar found. test/scripts/upgrade/test.sh passed directly and in the available Dapper base container. All nine targeted resolver mutations were rejected by the suite.
+
+Tracked files and git state remain unchanged.

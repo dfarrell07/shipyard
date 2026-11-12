@@ -1,0 +1,5 @@
+VERDICT: CLEAN
+
+No qualifying defects found. Bash syntax, ShellCheck, and targeted resolver probes passed, including retries, partial-output rejection, parsing, selection, and stdout hygiene.
+
+The full regression suite could not run because scratch storage is read-only. Files and git state were unchanged.

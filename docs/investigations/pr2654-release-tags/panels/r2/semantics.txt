@@ -1,0 +1,5 @@
+VERDICT: CLEAN
+
+No defects meeting the stated bar found. test/scripts/upgrade/test.sh passed in full. All 81 stable remote tags matched published, non-prerelease releases with subctl assets. Integration, release-branch dependencies, and HTTPS proxy checks revealed no regression.
+
+Tracked files and git state remain unchanged.
