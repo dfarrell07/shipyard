@@ -26,13 +26,15 @@ elif [[ "$branch" != devel ]]; then
     fail "Unsupported base branch '$branch'; set UPGRADE_BASELINE_VERSION explicitly"
 fi
 
-tmpdir=$(mktemp -d 2>/dev/null)
-trap 'rm -rf "$tmpdir"' EXIT
-pushd "$tmpdir" >/dev/null
-git init >/dev/null
-git remote add origin https://github.com/submariner-io/releases.git
-tags=$(git ls-remote --tags origin | awk -F/ '{print $NF}')
-popd >/dev/null
+releases_repo=https://github.com/submariner-io/releases.git
+for attempt in 1 2 3; do
+    if refs=$(git ls-remote --tags --refs "$releases_repo"); then
+        break
+    fi
+    [[ "$attempt" -lt 3 ]] || fail "Failed to look up tags in $releases_repo after 3 attempts"
+    sleep "$attempt"
+done
+tags=$(awk '{sub("^refs/tags/", "", $2); print $2}' <<< "$refs")
 
 # Compare version components numerically, independently of publication order.
 versions=$(jq -Rn '[inputs | select(test("^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")) |

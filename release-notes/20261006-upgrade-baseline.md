@@ -4,7 +4,9 @@ For `devel`, it selects the highest stable release overall. Before a release bra
 it uses the preceding minor's highest stable release and reports this choice.
 
 Use `make deploy-latest UPGRADE_BASELINE_VERSION=v0.22.2` to choose an exact baseline explicitly.
-Prereleases and draft releases are excluded from automatic selection, and API failures stop the deployment.
+Automatic selection relies on stable `vX.Y.Z` tags in `submariner-io/releases`, which the release tooling creates
+only when publishing a non-prerelease release. Prerelease tags carry suffixes and are ignored.
+Failures looking up tags in the releases repository stop the deployment after retries.
 
 Published baseline deployments use a separate subctl installation ahead of local builds on PATH and verify
 the installed binary, component image tags, and completed rollouts. The shared `check-deployed-version.sh`

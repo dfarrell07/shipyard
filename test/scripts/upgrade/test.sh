@@ -15,11 +15,30 @@ export PATH="$fixture/bin:$PATH"
 
 cat > "$fixture/bin/git" <<'EOF'
 #!/usr/bin/env bash
-set -e
-[ "$1" = "ls-remote" ] || exit 0
-[ "$2" = "--tags" ] || exit 0
-[[ ! -f "$FIXTURE/api-error" ]] || exit 22
+set -e -o pipefail
+# Makefile.versions calculates a version for any make invocation.
+if [[ "$*" == "rev-parse --short=12 HEAD" ]]; then
+    echo 0123456789ab
+    exit 0
+fi
+if [[ $# -ne 4 || "$1" != ls-remote || "$2" != --tags || "$3" != --refs ||
+    "$4" != https://github.com/submariner-io/releases.git ]]; then
+    echo "Unexpected git invocation: $*" >&2
+    echo "$*" >> "$FIXTURE/unexpected-git"
+    exit 1
+fi
+echo attempt >> "$FIXTURE/git-attempts"
+if [[ -f "$FIXTURE/git-error" || -f "$FIXTURE/transient-error" ]]; then
+    [[ ! -f "$FIXTURE/failed-output" ]] || cat "$FIXTURE/failed-output"
+    rm -f "$FIXTURE/transient-error"
+    echo 'Simulated releases tag lookup failure' >&2
+    exit 22
+fi
 cat "$FIXTURE/tags"
+EOF
+cat > "$fixture/bin/sleep" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$FIXTURE/sleep-calls"
 EOF
 cat > "$fixture/bin/kubectl" <<'EOF'
 #!/usr/bin/env bash
@@ -48,19 +67,14 @@ expect_baseline() {
 }
 
 expect_failure() {
-    if "$@" > "$fixture/error.log" 2>&1; then
+    if "$@" > "$fixture/stdout.log" 2> "$fixture/error.log"; then
         echo "Expected failure: $*" >&2
         exit 1
     fi
 }
 
-cat > "$fixture/tags" <<'EOF'
-foo refs/tags/v0.24.2
-foo refs/tags/v0.22.9
-foo refs/tags/v0.22.10
-foo refs/tags/v0.22.13-rc1
-foo refs/tags/subctl-release-0.22
-EOF
+printf '0123456789abcdef0123456789abcdef01234567\trefs/tags/%s\n' \
+    v0.24.2 v0.22.9 v0.22.10 v0.22.13-rc1 subctl-release-0.22 archive/v0.22.99 > "$fixture/tags"
 expect_baseline v0.22.10 release-0.22
 expect_baseline v0.24.2 devel
 expect_baseline v0.24.2 release-0.25
@@ -71,20 +85,53 @@ expect_failure "$scripts/resolve-upgrade-baseline.sh" release-0.30
 expect_failure "$scripts/resolve-upgrade-baseline.sh" release-0.22 latest
 expect_failure "$scripts/resolve-upgrade-baseline.sh" release-0.22 v0.22.2-rc1
 
-# A similar minor prefix must not match; do not fall back to a newer stream.
-echo 'foo refs/tags/v0.220.1' > "$fixture/tags"
+# A transient failure must retry the complete lookup before selecting a baseline,
+# and output from the failed attempt must not contribute to the selection.
+: > "$fixture/git-attempts"
+: > "$fixture/sleep-calls"
+printf '0123456789abcdef0123456789abcdef01234567\trefs/tags/v0.22.99\n' > "$fixture/failed-output"
+touch "$fixture/transient-error"
+expect_baseline v0.22.10 release-0.22
+[[ $(wc -l < "$fixture/git-attempts") -eq 2 ]]
+[[ $(cat "$fixture/sleep-calls") == 1 ]]
+rm "$fixture/failed-output"
+
+# A nested tag alone must not match a stable version.
+printf '0123456789abcdef0123456789abcdef01234567\trefs/tags/archive/v0.22.99\n' > "$fixture/tags"
 expect_failure "$scripts/resolve-upgrade-baseline.sh" release-0.22
 
-touch "$fixture/api-error"
+# A similar minor prefix must not match; do not fall back to a newer stream.
+printf '0123456789abcdef0123456789abcdef01234567\trefs/tags/v0.220.1\n' > "$fixture/tags"
 expect_failure "$scripts/resolve-upgrade-baseline.sh" release-0.22
+
+# Persistent failures stop after exactly three attempts, with increasing delays.
+: > "$fixture/git-attempts"
+: > "$fixture/sleep-calls"
+touch "$fixture/git-error"
+expect_failure "$scripts/resolve-upgrade-baseline.sh" release-0.22
+[[ $(wc -l < "$fixture/git-attempts") -eq 3 ]]
+[[ $(cat "$fixture/sleep-calls") == $'1\n2' ]]
+grep -q 'Failed to look up tags in https://github.com/submariner-io/releases.git after 3 attempts' "$fixture/error.log"
+
 # An exact override must work without network access.
+: > "$fixture/git-attempts"
 expect_baseline v0.22.2 release-0.22 v0.22.2
-rm "$fixture/api-error"
+UPGRADE_BASELINE_VERSION=v0.22.2 expect_baseline v0.22.2 release-0.22
+[[ $(wc -l < "$fixture/git-attempts") -eq 0 ]]
+
+# Valid partial output from failed attempts must never yield a baseline.
+printf '0123456789abcdef0123456789abcdef01234567\trefs/tags/v0.22.2\n' > "$fixture/failed-output"
+: > "$fixture/git-attempts"
+expect_failure "$scripts/resolve-upgrade-baseline.sh" release-0.22
+[[ $(wc -l < "$fixture/git-attempts") -eq 3 ]]
+[[ ! -s "$fixture/stdout.log" ]]
+rm "$fixture/git-error" "$fixture/failed-output"
+
 echo '' > "$fixture/tags"
 expect_failure "$scripts/resolve-upgrade-baseline.sh" devel
 
 # Exercise the actual baseline recipe: a target-phase image setting must not leak.
-echo 'foo refs/tags/v0.22.2' > "$fixture/tags"
+printf '0123456789abcdef0123456789abcdef01234567\trefs/tags/v0.22.2\n' > "$fixture/tags"
 cat > "$fixture/bin/recursive-make" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$@" > "$FIXTURE/baseline-make-args"
@@ -259,4 +306,5 @@ for image_version in '' release-0.22; do
     fi
 done
 
+[[ ! -f "$fixture/unexpected-git" ]]
 echo 'Upgrade baseline regression tests passed'
