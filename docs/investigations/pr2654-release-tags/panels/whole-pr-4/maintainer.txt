@@ -1,0 +1,21 @@
+VERDICT: CLEAN
+
+Checks actually run and results:
+
+- git log -p 26b7dc1b..b458b850: read all six commits, including their messages and patches.
+- git diff --stat 26b7dc1b..b458b850; git diff --name-only 26b7dc1b..b458b850: inspected all ten changed files in full using cat, nl and sed.
+- cat pr-context.txt: compared the implementation with both October 21 comments.
+- TMPDIR=<requested scratch directory> test/scripts/upgrade/test.sh: exit 0 in both the PR checkout and merged checkout; both printed “Upgrade baseline regression tests passed”.
+- bash -n on resolve-upgrade-baseline.sh, check-deployed-version.sh, deploy.sh, get-subctl.sh, lib/deploy_operator and test/scripts/upgrade/test.sh: all passed in both checkouts.
+- shellcheck -x on those six files: exit 1 with only the previously identified SC1091 information notes.
+- shellcheck -x -P scripts/shared on those six files: exit 0, no diagnostics.
+- markdownlint -c .markdownlint.yml release-notes/20261006-upgrade-baseline.md: exit 0 in both checkouts.
+- git diff --check 26b7dc1b..b458b850: passed in both checkouts.
+- Resolver runs against actual tags from the read-only releases clone, using a scratch Git adapter: release-0.22 selected v0.22.1; devel selected v0.24.1; both exited 0.
+- git log --format=full 26b7dc1b..b458b850: checked authorship and sign-offs; Stephen Kitt’s commit retains his authorship and sign-off.
+- Per-commit git diff --numstat calculations against the configured 250-line limit: 205, 170, 111, 66, 100 and 95; all passed.
+- Read releases/scripts/do-release.sh, scripts/lib/utils and scripts/test/do-release.sh: verified that prerelease status derives from the version suffix and creation uses gh release create without --draft. The release-note claim is supported.
+- rg searches and full reads of scripts/shared/lib/utils and deploy_funcs: compared existing retry and rollout helpers; found no duplication requiring a change.
+- git diff --exit-code; git diff --cached --exit-code; git status --porcelain=v1; git rev-parse --short=8 HEAD: both review checkouts remain clean, at b458b850 and a87fdd3b respectively.
+
+No new problem meets the requested reporting bar. The update faithfully adopts the maintainer’s tag-based approach. The direct lookup, retries, strict stubs and release-note wording provide no concrete reason to reject it. The PR title remains accurate; the previously acknowledged description update is excluded as requested.

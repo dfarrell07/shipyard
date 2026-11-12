@@ -1,0 +1,50 @@
+VERDICT: ISSUES 3
+
+Checks run:
+
+- git log -p 26b7dc1b..b458b850; git show for individual commits; cat/nl of all ten changed files, pr-context.txt, and relevant release tooling — reviewed all six commits. Author/sign-off trailers match, including Stephen Kitt’s commit.
+- test/scripts/upgrade/test.sh — exit 0 in both pr2654-panel and pr2654-merged; both print “Upgrade baseline regression tests passed”.
+- Both suites with PATH=/usr/bin:/bin, CI=true, DEBUG_PRINT=true and otherwise minimal environments — exit 0.
+- shellcheck on the six changed Bash files — only the previously identified SC1091 informational messages. shellcheck -S warning and individual bash -n checks — pass in both checkouts.
+- markdownlint -c .markdownlint.yml release-notes/20261006-upgrade-baseline.md — pass.
+- git diff --check 26b7dc1b b458b850 — pass.
+- Workflow and dependency inspection — the direct host invocation works without entering Dapper.
+- python3 ../pr2654-scratch-p4/mutations.py — seven mutations caught; four survived: bypass Globalnet image validation, reset each rollout’s timeout, clear “using”, and skip target deployment prerequisites.
+- python3 ../pr2654-scratch-p4/proof.py — confirms the Globalnet mutant accepts the wrong version. Also confirms the “using” mutation clears the recorded argument; I have not counted that alone as another defect.
+- python3 ../pr2654-scratch-p4/timeout-proof.py — original rejects the delayed rollout; mutant succeeds after 7.6 seconds with a 3-second budget.
+- python3 ../pr2654-scratch-p4/freshness-proof.py — clearing stale observation files makes the previously surviving prerequisite mutation fail.
+- strace -f -e trace=execve,connect of the copied suite — initial attempt exceeded the review harness’s 45-second limit; completed rerun passes. Zero connect calls. All git, sleep, curl and kubectl executions use fixture stubs; the outer make is real and recursive make is stubbed.
+- git status --short and git rev-parse HEAD in both checkouts — clean; heads remain b458b850 and a87fdd3b.
+
+low — b458b850, test/scripts/upgrade/test.sh:224
+
+The workload loop checks missing resources and failed rollouts, but never corrupts Globalnet’s image tag. Consequently, removing Globalnet image validation leaves the suite green.
+
+Evidence: replacing the image comparison with:
+if (.resource == "daemonset/submariner-globalnet" or (.image | endswith(":" + $expected))) then
+makes the complete suite exit 0. With a separate fixture containing Globalnet 0.24.2 and expected version 0.22.2, the mutant exits 0 and prints:
+“Verified daemonset/submariner-globalnet: quay.io/submariner/submariner-globalnet:0.24.2”
+The original rejects that fixture.
+
+Suggested fix: extend the workload loop to corrupt each required workload’s image tag individually and require failure.
+
+low — b458b850, test/scripts/upgrade/test.sh:186
+
+The shared timeout test checks individual timeout values without consuming time. It therefore cannot distinguish one deadline from a fresh budget for every rollout.
+
+Evidence: replacing “remaining=$((deadline - SECONDS))” with “remaining=$timeout_seconds” leaves the complete suite green. With a controlled rollout stub requiring two seconds per workload and VERSION_CHECK_TIMEOUT=3:
+original: exit=1, timeouts=3,1
+mutant: exit=0, elapsed=7.6s, timeouts=3,3,3
+
+Suggested fix: introduce a controlled rollout delay and verify that later rollouts receive the remaining budget and fail when it is insufficient.
+
+low — 557bb997, test/scripts/upgrade/test.sh:325
+
+The explicit target deployment’s active-version assertion can consume the preceding ordinary deployment’s observation. The file is not cleared before the target invocation.
+
+Evidence: changing deploy.sh’s prerequisite call to:
+[[ -z "${SUBCTL_IMAGE_VERSION}" ]] && deploytool_prereqs
+skips recording the CLI selection for explicit target deployments, yet the suite exits 0. Clearing active-version and active-path before the target invocation makes the same mutation fail with:
+“active-version: No such file or directory”
+
+Suggested fix: clear the observation files before each deployment invocation and require fresh version/path observations.

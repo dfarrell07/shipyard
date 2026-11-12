@@ -1,0 +1,36 @@
+VERDICT: ISSUES 1
+
+Checks run:
+- git log -p 26b7dc1b..b458b850; full reads of all 10 changed files — completed.
+- git log --format=fuller 26b7dc1b..b458b850; author/sign-off comparison — all six match; Stephen Kitt’s authorship is preserved.
+- git -C ../pr2654-merged show 427cbbf7 d8cbf4ed; git -C ../pr2654-merged diff b458b850 -- Makefile.inc scripts/shared gh-actions .github/workflows/testing.yml — reviewed merged interactions.
+- TMPDIR="$PWD/../pr2654-scratch-p4" test/scripts/upgrade/test.sh — passed in both checkouts.
+- bash -n on all six changed Bash files — passed.
+- shellcheck on those six files — only the acknowledged SC1091 notes; --severity=warning passed; shellcheck -x -P scripts/shared passed.
+- markdownlint -c .markdownlint.yml release-notes/20261006-upgrade-baseline.md — passed.
+- git diff --check 26b7dc1b..b458b850 — passed.
+- bash ../pr2654-scratch-p4/probe-baselines.sh "$PWD" "$PWD/../pr2654-scratch-p4" — local release tags selected correctly for devel and release-0.22 through release-0.25; release-0.30 rejected.
+- bash ../pr2654-scratch-p4/probe-make-failure.sh "$PWD" "$PWD/../pr2654-scratch-p4" — three failed lookups produced make status 2; recursive deployment was never called.
+- bash ../pr2654-scratch-p4/probe-image-version.sh "$PWD" "$PWD/../pr2654-scratch-p4" — reproduced the finding; identical output against the merged checkout.
+- git status --short and git diff --exit-code in both checkouts — clean; HEADs remain b458b850 and a87fdd3b.
+
+Finding 1
+Severity: medium
+Commit: 8d321ed4
+File: scripts/shared/lib/deploy_operator:46 and :80
+
+SUBCTL_IMAGE_VERSION conflicts with the existing local-image configuration. With IMAGE_TAG=local and PRELOAD_IMAGES=submariner-operator, the new flag changes the broker’s version while retaining localhost:5000 as its repository. The join command also retains an operator override pinned to :local. This configuration occurs naturally in consumers that build the operator.
+
+Evidence: the probe sources the real import_image, setup_broker and subctl_install_subm helpers, recording Docker and subctl calls. It produced:
+
+docker push localhost:5000/submariner-operator:local
+
+deploy-broker --context cluster1 --components connectivity --repository localhost:5000 --version local --version release-0.22
+
+The join arguments included:
+
+--image-override submariner-operator=localhost:5000/submariner-operator:local --version release-0.22
+
+Thus the broker requests localhost:5000/submariner-operator:release-0.22, although preloading published only :local. The join still selects :local, which also conflicts with deploy.sh’s subsequent requirement that every checked image have tag release-0.22.
+
+Suggested fix: make explicit-image selection handle the repository and existing image overrides consistently, and cover this combination. If this mode requires IMAGE_TAG=subctl, document that prerequisite and reject incompatible settings before deployment.

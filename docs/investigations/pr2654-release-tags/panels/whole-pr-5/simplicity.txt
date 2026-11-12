@@ -1,0 +1,25 @@
+VERDICT: ISSUES 2
+
+Checks run (SCRATCH, RELEASES and MERGED denote the supplied directories):
+
+- git log --format=fuller -p d7e31e9d^..4e7e5b08 — reviewed both commits and messages; the follow-up message accurately describes its changes.
+- git diff --stat 26b7dc1b..HEAD; git diff --name-only 26b7dc1b..HEAD — identified earlier changes for the API-leftover review.
+- Read pr-context.txt and numbered resolver, test and release-note contents — compared the update with the maintainer’s request.
+- AGENTS.md searches in the supplied checkouts and workspace ancestors — none found.
+- TMPDIR=$SCRATCH test/scripts/upgrade/test.sh — exit 0, “Upgrade baseline regression tests passed”.
+- shellcheck -x -P scripts/shared scripts/shared/resolve-upgrade-baseline.sh test/scripts/upgrade/test.sh — exit 0, no diagnostics.
+- markdownlint -c .markdownlint.yml release-notes/20261006-upgrade-baseline.md — exit 0; only a Node deprecation warning.
+- bash -n scripts/shared/resolve-upgrade-baseline.sh test/scripts/upgrade/test.sh — exit 0.
+- git diff --check d7e31e9d^..4e7e5b08 — exit 0.
+- rg -n -i 'api|gh_token|github_token|curl|paginat|draft|prerelease|json' over the PR’s changed files — three stale api-error references; remaining curl, token and JSON uses serve other operations.
+- git -C $MERGED diff 4e7e5b08 -- scripts/shared/resolve-upgrade-baseline.sh test/scripts/upgrade/test.sh release-notes/20261006-upgrade-baseline.md — no differences.
+- git -C $RELEASES for-each-ref --format='%(refname)' refs/tags, with an awk inventory — 162 tags, zero nested tags.
+- Compared both commits’ tag-extraction pipelines using git ls-remote against RELEASES, followed by the existing stable-version filter and diff -u — identical sets of 77 stable tags.
+- TMPDIR=$SCRATCH bash $SCRATCH/test-no-lookup-error.sh — scratch copy with the simulated Git failure removed still exited 0: “Upgrade baseline regression tests passed”.
+- git status --porcelain=v1; git rev-parse --short HEAD — clean checkout, still 4e7e5b08.
+
+low, d7e31e9d, test/scripts/upgrade/test.sh:79
+Removing the pagination case also removed the valid baseline fixture that preceded the lookup-failure check. The remaining fixture contains only “foo refs/tags/v0.220.1” (line 76), which already fails selection for release-0.22. Consequently, the check passes even when Git succeeds. Evidence: deleting only the fake Git failure condition in a scratch copy leaves the entire suite passing. Suggested change: initialize a valid v0.22.2 tag immediately before activating the failure marker; keep the existing assertions.
+
+low, d7e31e9d, test/scripts/upgrade/test.sh:21
+The replacement Git fixture retains the API-specific marker name: “[[ ! -f "$FIXTURE/api-error" ]] || exit 22”, with matching touch/rm calls at lines 79 and 83. These now simulate Git lookup failure, and no API request occurs. Suggested change: rename these three occurrences to git-error.

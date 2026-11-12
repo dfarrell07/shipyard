@@ -1,0 +1,40 @@
+VERDICT: CLEAN
+
+Checks run:
+
+git log -p d7e31e9d^..82243bab
+Result: reviewed both commits. Changes are confined to tag lookup, corresponding tests, and release-note wording; no unrelated behavior changes found.
+
+git diff 26b7dc1b 82243bab
+Result: reviewed the whole PR, including workflows, action, Makefile, scripts, tests, and release note. No API leftovers requiring removal or rewording found.
+
+TMPDIR=/tmp/claude-1000/pr2654-scratch-p6 test/scripts/upgrade/test.sh
+Result: exit 0; “Upgrade baseline regression tests passed”.
+
+shellcheck -x -P scripts/shared scripts/shared/check-deployed-version.sh scripts/shared/deploy.sh scripts/shared/get-subctl.sh scripts/shared/lib/deploy_operator scripts/shared/resolve-upgrade-baseline.sh test/scripts/upgrade/test.sh
+Result: exit 0; no diagnostics.
+
+markdownlint -c .markdownlint.yml release-notes/20261006-upgrade-baseline.md
+Result: exit 0; Node deprecation warning only.
+
+rg -n -i 'api.github.com/repos/submariner-io/releases|releases? api|api-error|paginat|draft releases|release.*GH_TOKEN|release.*GITHUB_TOKEN|page-[0-9]+\.json' --hidden --glob '!.git/**' .
+Result: no matches.
+
+rg -n -i 'api.github.com|releases? api|api (fail|error)|api-error|paginat|draft|prerelease|pre-release|GH_TOKEN|GITHUB_TOKEN|page-[0-9]+\.json|curl|json' .github/workflows/testing.yml gh-actions/upgrade-e2e/action.yaml Makefile.inc release-notes/20261006-upgrade-baseline.md scripts/shared/resolve-upgrade-baseline.sh scripts/shared/check-deployed-version.sh scripts/shared/deploy.sh scripts/shared/get-subctl.sh scripts/shared/lib/deploy_operator test/scripts/upgrade/test.sh
+Result: remaining curl/JSON references serve installation or Kubernetes checks; the token comment concerns backporting. Prerelease wording correctly describes tag filtering.
+
+git diff --check 26b7dc1b 82243bab
+Result: exit 0; no whitespace errors.
+
+git -C /home/dfarrell07/go/src/submariner-io/releases log -1 --oneline
+git -C /home/dfarrell07/go/src/submariner-io/releases tag --list 'v*'
+Result: inspected available release-tag naming; stable and prerelease tags match the resolver’s filtering assumptions.
+
+git -C /tmp/claude-1000/pr2654-merged diff 82243bab -- .github/workflows/testing.yml gh-actions/upgrade-e2e/action.yaml Makefile.inc release-notes/20261006-upgrade-baseline.md scripts/shared/resolve-upgrade-baseline.sh test/scripts/upgrade/test.sh
+Result: only the existing devel deployment-action conversion differs.
+
+git status --porcelain=v1
+git rev-parse --short=8 HEAD
+Result: clean checkout; HEAD remains 82243bab.
+
+No findings.

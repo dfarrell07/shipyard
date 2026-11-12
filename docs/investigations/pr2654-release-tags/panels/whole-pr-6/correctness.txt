@@ -1,0 +1,33 @@
+VERDICT: CLEAN
+
+Checks run below. $scratch denotes the requested scratch directory; $releases denotes the supplied releases clone.
+
+git log --oneline -5; git log -p d7e31e9d^..82243bab; git diff --stat d7e31e9d^..82243bab; git diff --name-status d7e31e9d^..82243bab
+Result: reviewed both commits. Changes are limited to the resolver, its tests, and release-note wording; no unnecessary additions found.
+
+cat pr-context.txt; nl -ba scripts/shared/resolve-upgrade-baseline.sh; nl -ba test/scripts/upgrade/test.sh; nl -ba release-notes/20261006-upgrade-baseline.md
+Result: checked the maintainer’s request, implementation, fixture/stub, and documentation. The fixture still exercises numeric selection, filtering, fallback, lookup failure, and explicit overrides meaningfully.
+
+git diff 26b7dc1b..82243bab -- <earlier changed files>; git diff --name-only 26b7dc1b..557bb997 | xargs rg -n -i 'github_token|gh_token|api.github|pagination|draft|prerelease|json|curl|token|release.*api|api.*release'
+Result: no obsolete API leftovers found. Remaining curl and JSON references serve installation and workload verification. An initial diff command failed on an unmatched scripts/Dockerfile* glob; the inspection was rerun with explicit paths.
+
+TMPDIR="$scratch" test/scripts/upgrade/test.sh
+Result: exit 0; “Upgrade baseline regression tests passed”.
+
+shellcheck -x -P scripts/shared scripts/shared/resolve-upgrade-baseline.sh test/scripts/upgrade/test.sh
+Result: exit 0, no diagnostics.
+
+markdownlint -c .markdownlint.yml release-notes/20261006-upgrade-baseline.md
+Result: exit 0; only a Node deprecation warning.
+
+git ls-remote --tags --refs https://github.com/submariner-io/releases.git
+Result: exit 0, 167 genuinely tab-separated refs.
+
+python3 "$scratch/check-resolver.py"
+Result: exit 0. Replayed the unmodified remote output and real ls-remote output from the releases clone through a stub validating every Git argument. All 18 remote stable minor streams matched independently calculated numeric maxima. Remote results: devel=v0.25.0, release-0.22=v0.22.2, release-0.23=v0.23.4, release-0.24=v0.24.2; release-0.26 correctly fell back to v0.25.0. All 17 clone streams also matched. Lookup exit 22 propagated with empty output and after emitting a valid tag. Overrides made zero Git calls; invalid overrides failed; nested archive tags were excluded.
+
+nl -ba "$releases/scripts/do-release.sh"; git -C "$releases" tag --list
+Result: release-note claim supported. scripts/do-release.sh:28 derives prerelease status from semver; :34 creates releases without --draft; :274 builds subctl before :275 publishes the releases-repository release.
+
+git diff --check d7e31e9d^..82243bab; git status --porcelain; sha256sum <resolver copies>; git diff --no-index <each changed file and its merged-checkout counterpart>
+Result: no whitespace errors, clean working tree, resolver matches 82243bab, and all three changed files match the supplied merged checkout.

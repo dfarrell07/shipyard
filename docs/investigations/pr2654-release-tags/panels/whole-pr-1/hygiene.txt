@@ -1,0 +1,9 @@
+VERDICT: ISSUES 2
+
+low, 8d321ed4 / d69082dd / 557bb997, commit message:1: These messages violate .agents/commit-templates.md:6: “Subject ≤50 chars, body lines ≤72 chars.” Measured from git show -s --format=%B:
+8d321ed4: “Select and verify upgrade baselines by release branch” — 53 characters.
+d69082dd: “Cover baseline resolution and workload verification” — 51 characters.
+557bb997: “Cover released CLI isolation and target image flags” — 51 characters.
+Additionally, d69082dd commit message:5, “Check required workloads, image tags, and rollout reconciliation offline.”, is 73 characters. Suggested fix: shorten these three subjects and wrap that body line.
+
+low, e2a5ef9e, commit message:8 and scripts/shared/resolve-upgrade-baseline.sh:30: The retry description does not match the implementation or the former API behavior. The message says “Retry the complete lookup up to three times, as the API version did with curl”. The new loop, “for attempt in 1 2 3”, permits three total attempts, meaning two retries; the former curl --retry 3 permitted four total attempts. Reproduction against a local HTTP 503 fixture using curl --fail --silent --show-error --location --retry 3 --retry-delay 1 produced “exit=22; requests=4”. The new tests explicitly assert three attempts at test/scripts/upgrade/test.sh:118. Suggested fix: say “Try the complete lookup up to three times and discard output from failed attempts”, removing the inaccurate comparison.

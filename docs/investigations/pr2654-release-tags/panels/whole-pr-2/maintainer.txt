@@ -1,0 +1,3 @@
+VERDICT: CLEAN
+
+No additional problems meet the reporting bar. The update preserves the maintainer’s tag-based approach and attribution, and the release-note claim matches do-release.sh. Regressions pass in both checkouts; ShellCheck, Markdown lint, Bash syntax, and whitespace checks pass.

@@ -1,0 +1,11 @@
+VERDICT: ISSUES 1
+
+low, d7e31e9d/e2a5ef9e, pr-context.txt:6 (posted PR description): The description still advertises the removed API implementation.
+
+Evidence: These sentences are now inaccurate:
+“Resolve the highest stable patch in the base branch's minor stream, with numeric ordering, pagination, draft/prerelease filtering, and an exact `UPGRADE_BASELINE_VERSION` override.”
+“API and selection errors fail the deployment.”
+
+scripts/shared/resolve-upgrade-baseline.sh:31 now uses git ls-remote --tags --refs; lines 37–41 parse tag names and exclude prerelease suffixes. There is no pagination or inspection of API draft/prerelease fields.
+
+Suggested fix: Replace those sentences with: “Resolve the highest stable patch in the base branch's minor stream by numerically ordering stable vX.Y.Z tags from submariner-io/releases, with an exact UPGRADE_BASELINE_VERSION override. Prerelease suffixes are excluded. Tag lookup failures stop deployment after three attempts; selection errors also fail deployment.”

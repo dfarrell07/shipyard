@@ -1,0 +1,9 @@
+VERDICT: ISSUES 2
+
+medium, 8d321ed4, scripts/shared/check-deployed-version.sh:24: The verifier can pass with service discovery entirely missing. Lighthouse workloads become required only when a ServiceDiscovery CR already exists; a Submariner CR with "serviceDiscoveryEnabled":true is ignored for this purpose. Evidence: with that Submariner CR, no ServiceDiscovery CR, and only correctly tagged operator/gateway/routeagent workloads, running check-deployed-version.sh v0.22.2 with VERSION_CHECK_TIMEOUT=0 printed three “Verified” messages and returned exit=0. Suggested fix: also require both Lighthouse deployments when the Submariner CR enables service discovery, and cover this missing-CR/missing-workloads case.
+
+medium, 8d321ed4 integration with 427cbbf7/d8cbf4ed, gh-actions/deploy/action.yaml:35 in the merged checkout: The new deploy action silently loses environment-supplied SUBCTL_IMAGE_VERSION and UPGRADE_BASELINE_VERSION when entering Dapper. It exposes neither setting as an input and forwards neither as a Make argument. Consequently, explicit target images lose both selection and verification, and explicit baselines revert to automatic selection. Evidence: executing the action’s command through the actual Make wrapper and .dapper, with Docker mocked to capture arguments, produced:
+SUBCTL_IMAGE_VERSION: docker_env=False make_assignment=False
+UPGRADE_BASELINE_VERSION: docker_env=False make_assignment=False
+TIMEOUT: docker_env=False make_assignment=True
+Suggested fix: forward these settings through conditional Make arguments, following the existing timeout handling, and test the Dapper boundary.

@@ -1,0 +1,35 @@
+VERDICT: CLEAN
+
+Checks run (checkout paths abbreviated as $releases and $merged):
+
+test/scripts/upgrade/test.sh, with TMPDIR set to the designated scratch directory — PASS, exit 0: “Upgrade baseline regression tests passed”.
+
+shellcheck -x -P scripts/shared scripts/shared/resolve-upgrade-baseline.sh test/scripts/upgrade/test.sh — PASS, exit 0, no diagnostics.
+
+markdownlint -c .markdownlint.yml release-notes/20261006-upgrade-baseline.md — PASS, exit 0. Only a Node fs.R_OK deprecation warning.
+
+git diff --check d7e31e9d^..82243bab — PASS, no whitespace errors.
+
+git log -p d7e31e9d^..82243bab — Reviewed both commits, including every follow-up line and the commit message.
+
+git log --format=fuller --stat d7e31e9d^..82243bab; git diff --name-status d7e31e9d^ 82243bab — Confirmed the update changes only the resolver, fixture, and release note.
+
+git log --format=fuller 26b7dc1b..82243bab; git log --oneline 26b7dc1b..82243bab; git diff --stat 26b7dc1b 82243bab — Checked the earlier commits as context.
+
+git diff 26b7dc1b 82243bab, with targeted reads and rg searches for api, token, curl, pagination, draft, prerelease, and JSON references — No stale release-API code found. Remaining curl and JSON uses serve installation and workload verification.
+
+cat pr-context.txt; nl -ba on the resolver, fixture, and release note — Compared the implementation with the supplied feedback and checked wording.
+
+Ancestor AGENTS.md checks and rg --files --hidden -g AGENTS.md — No applicable instructions found.
+
+git -C "$releases" tag --list; git -C "$releases" status --short — Inspected the supplied tags without changing the clone.
+
+Resolver invocation using Git’s url.<local-clone>.insteadOf environment configuration — PASS against actual local tags: release-0.22 selected v0.22.1; devel and release-0.25 selected v0.24.1.
+
+printf fixtures piped through awk -F/ '{print $NF}' and awk '{sub("^refs/tags/", "", $2); print $2}' — Confirmed the old expression turns archive/v0.22.99 into v0.22.99; the follow-up preserves archive/v0.22.99 for rejection.
+
+git -C "$merged" diff 82243bab -- scripts/shared/resolve-upgrade-baseline.sh test/scripts/upgrade/test.sh release-notes/20261006-upgrade-baseline.md — No differences.
+
+git status --short; git status --porcelain=v1; git rev-parse HEAD — Clean checkout, still at 82243bab.
+
+No concrete correctness or bloat findings. The follow-up removes temporary-repository machinery, preserves full-tag filtering, and corrects stale release-note wording. Its awk expression, fixture addition, and commit message are proportionate to those changes.

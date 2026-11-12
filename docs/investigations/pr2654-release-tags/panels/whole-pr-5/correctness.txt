@@ -1,0 +1,58 @@
+VERDICT: CLEAN
+
+Checks run (RELEASES, MERGED and SCRATCH denote the supplied releases clone, merged checkout and designated scratch directory):
+
+git log --format=fuller -p d7e31e9d^..4e7e5b08
+git diff --stat d7e31e9d^..4e7e5b08
+Result: reviewed both commits; three files changed, 18 insertions and 47 deletions. No unnecessary scope found.
+
+cat <supplied pr-context.txt>
+git log --oneline 26b7dc1b..4e7e5b08
+git diff --stat 26b7dc1b..4e7e5b08
+Result: checked the maintainer’s request and distinguished the update from earlier work.
+
+nl -ba scripts/shared/resolve-upgrade-baseline.sh
+nl -ba test/scripts/upgrade/test.sh
+nl -ba release-notes/20261006-upgrade-baseline.md
+git show d7e31e9d^:test/scripts/upgrade/test.sh
+Result: reviewed parsing, selection, override, stub and fixture changes. The stub exercises ls-remote; whitespace-separated fixtures remain meaningful for awk’s default field splitting. The nested tag is correctly excluded.
+
+git diff 26b7dc1b..4e7e5b08 -- .github/workflows/testing.yml Makefile.inc gh-actions/upgrade-e2e/action.yaml scripts/shared/get-subctl.sh scripts/shared/check-deployed-version.sh scripts/shared/deploy.sh scripts/shared/lib/deploy_operator
+rg -n -i 'api.github.com|pagination|draft releases|API failure|GH_TOKEN|GITHUB_TOKEN|api-error' $(git diff --name-only 26b7dc1b..4e7e5b08)
+Result: no dead API behavior found. api-error remains an active test sentinel; the other token, curl and JSON uses serve separate operations.
+
+git -C "$RELEASES" rev-parse HEAD
+git ls-remote --tags --refs "$RELEASES" > "$SCRATCH/releases-tags"
+wc -l "$SCRATCH/releases-tags"
+head -n 5 "$SCRATCH/releases-tags"
+awk '{sub("^refs/tags/", "", $2); print $2}' "$SCRATCH/releases-tags" | sort -V | tail -n 35
+Result: clone bb7a146c; 162 genuine tab-separated tag refs.
+
+python3 "$SCRATCH/verify-resolver.py"
+Result: passed against those refs, containing 77 stable versions. All 17 released minor streams selected their highest patch. devel selected v0.24.1; release-0.22 selected v0.22.1; release-0.25 selected v0.24.1 with the fallback warning. Missing streams and unsupported branches failed. Git exit 42 propagated with both empty and valid partial output, producing no baseline. Argument/environment overrides normalized correctly without invoking git; invalid overrides failed.
+
+nl -ba "$RELEASES/scripts/do-release.sh"
+Result: release-note claim agrees with tooling. scripts/do-release.sh:28 derives prerelease status from the version suffix; lines 34–39 publish without --draft; line 275 publishes the releases repository release.
+
+TMPDIR="$SCRATCH" test/scripts/upgrade/test.sh
+Result: exit 0; “Upgrade baseline regression tests passed”.
+
+shellcheck -x -P scripts/shared scripts/shared/resolve-upgrade-baseline.sh test/scripts/upgrade/test.sh
+Result: passed without diagnostics.
+
+markdownlint -c .markdownlint.yml release-notes/20261006-upgrade-baseline.md
+Result: passed; only a Node deprecation warning.
+
+bash -n scripts/shared/resolve-upgrade-baseline.sh test/scripts/upgrade/test.sh
+git diff --check d7e31e9d^..4e7e5b08
+Result: both passed.
+
+git -C "$MERGED" rev-parse HEAD
+git -C "$MERGED" diff 4e7e5b08 -- scripts/shared/resolve-upgrade-baseline.sh test/scripts/upgrade/test.sh release-notes/20261006-upgrade-baseline.md
+Result: merged checkout c98d8b9e; reviewed files identical.
+
+git status --short
+git rev-parse HEAD
+Result: working tree clean; HEAD remains 4e7e5b08. No tracked files or refs changed.
+
+No findings.

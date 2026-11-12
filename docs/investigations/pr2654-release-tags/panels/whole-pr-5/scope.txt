@@ -1,0 +1,28 @@
+VERDICT: ISSUES 1
+
+Checks run, with results:
+
+- git log --format=fuller --stat d7e31e9d^..4e7e5b08 and git log -p d7e31e9d^..4e7e5b08 — reviewed both commits; changes concern tag resolution, corresponding tests and release-note wording.
+- git diff --stat 26b7dc1b 4e7e5b08 and git diff 26b7dc1b 4e7e5b08 — reviewed the complete PR diff, including every specifically requested file.
+- git diff --name-only d7e31e9d^ 4e7e5b08 — only the resolver, upgrade test and release note changed; no unrelated behavior found.
+- rg searches across the full PR diff, requested files, scripts/shared and the whole tree for API, token, curl, pagination, draft/prerelease, JSON and tag references — found the stale fixture below. Remaining curl/JSON/token references serve installation, Kubernetes operations or existing unrelated functionality.
+- cat of the supplied pr-context.txt — confirmed the Oct 21 request concerns release tags and adapting the test script.
+- Parent AGENTS.md checks and rg --files searches for AGENTS.md — none found.
+- nl -ba and sed inspection of the resolver, upgrade tests, Makefile recipe, testing workflow, upgrade action and release note — confirmed reference context and line numbers.
+- git blame -L 15,24 4e7e5b08 -- test/scripts/upgrade/test.sh and git blame -L 75,85 4e7e5b08 -- test/scripts/upgrade/test.sh — confirmed the API fixture survived the tag conversion.
+- git for-each-ref --format='%(refname)' refs/tags in the supplied releases clone, plus rg inspection of its workflows — inspected actual tag names and release-related workflow references.
+- TMPDIR=/tmp/claude-1000/pr2654-scratch-p5 test/scripts/upgrade/test.sh — exit 0; “Upgrade baseline regression tests passed”.
+- shellcheck -x -P scripts/shared scripts/shared/check-deployed-version.sh scripts/shared/deploy.sh scripts/shared/get-subctl.sh scripts/shared/lib/deploy_operator scripts/shared/resolve-upgrade-baseline.sh test/scripts/upgrade/test.sh — exit 0, no diagnostics.
+- markdownlint -c .markdownlint.yml release-notes/20261006-upgrade-baseline.md — exit 0; only a Node deprecation warning.
+- git diff --check d7e31e9d^ 4e7e5b08 — exit 0.
+- git diff --quiet, git diff --cached --quiet, git status --short and git rev-parse HEAD — clean checkout; HEAD remains 4e7e5b0839cbc89186ac6b73999eb4822c435386.
+
+low — d7e31e9d, test/scripts/upgrade/test.sh:21, test/scripts/upgrade/test.sh:79, test/scripts/upgrade/test.sh:83
+
+Problem: The conversion leaves API terminology in the Git failure fixture.
+
+Evidence: The newly converted git stub still contains:
+[[ ! -f "$FIXTURE/api-error" ]] || exit 22
+The test creates and removes that same “api-error” marker at lines 79 and 83. It now represents failure of git ls-remote; no release API request remains.
+
+Suggested change: Rename the marker to “tag-error” consistently at all three locations. Preserve the existing failure and offline-override checks.

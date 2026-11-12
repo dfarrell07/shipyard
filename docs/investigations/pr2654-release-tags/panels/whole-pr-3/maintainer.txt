@@ -1,0 +1,3 @@
+VERDICT: CLEAN
+
+No new problems meet the reporting bar. The update faithfully adopts Stephen Kitt’s tag-based approach and preserves his attribution. Regression tests pass on both checkouts; the release tooling supports the release-note claim.

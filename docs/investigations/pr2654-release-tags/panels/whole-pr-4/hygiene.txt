@@ -1,0 +1,35 @@
+VERDICT: CLEAN
+
+Checks actually run:
+
+1. git log -p 26b7dc1b..b458b850 and git log --format=fuller 26b7dc1b..b458b850 — reviewed all six messages against their individual diffs. Read every changed file in full and the supplied PR context. No unsupported message claims or material omissions found.
+
+2. cat .agents/commit-templates.md CONTRIBUTING.md .gitlint; cat release-notes/* — checked commit conventions and release-note examples. The new release-note filename and format follow existing practice.
+
+3. git show -s --format='%an <%ae>%n%B' <commit>, git interpret-trailers --parse, and Python line-length checks, for all six commits — subjects are imperative; every sign-off matches its author. d7e31e9d retains Stephen Kitt’s authorship and sign-off. The three later messages meet the 50/72 limits; previously accepted exceptions were excluded from findings.
+
+4. In detached scratch copies, go build -mod=readonly ./... — exit 0 independently at:
+   8d321ed4, d69082dd, 557bb997, d7e31e9d, e558220d, b458b850.
+   Build caches and temporary files stayed under the requested scratch directory.
+
+5. test/scripts/upgrade/test.sh, invoked directly with TMPDIR under scratch — exit 0 at d69082dd, 557bb997, d7e31e9d, e558220d and b458b850. Each printed “Upgrade baseline regression tests passed”. The first commit has no suite, as acknowledged in the instructions.
+
+6. The same direct test command in both supplied final checkouts — exit 0, including the checkout merged with current devel.
+
+7. bash -n <file>, independently at every commit, for check-deployed-version.sh, deploy.sh, get-subctl.sh, lib/deploy_operator, resolve-upgrade-baseline.sh and test.sh where present — all exit 0.
+
+8. make -rR -f Makefile.inc -n deploy-latest MAKE=echo SHIPYARD_DIR=. SCRIPTS_DIR=scripts/shared BASE_BRANCH=release-0.22 UPGRADE_BASELINE_VERSION=v0.22.2 — exit 0 at every commit. An initial invocation omitted SHIPYARD_DIR and failed resolving /Makefile.clusters; correcting the invocation resolved it.
+
+9. gitlint --commits 26b7dc1b..b458b850 — exit 0.
+
+10. shellcheck -x -P scripts/shared <changed-shell-files>, including test.sh; repeated with --severity=warning — both exit 0.
+
+11. markdownlint -c .markdownlint.yml release-notes/20261006-upgrade-baseline.md — exit 0; only a Node deprecation warning.
+
+12. git diff --numstat <commit> <commit>^, summed using the repository action’s rule — sizes 205, 170, 111, 66, 100 and 95 lines respectively; all below 250. Subject checks also found no prohibited fixup or apply-suggestions messages. The split preserves attribution and has no demonstrated reason to squash or reorder.
+
+13. git diff --check 26b7dc1b..b458b850 — exit 0. git ls-files -s confirmed executable modes for the new scripts.
+
+14. git status --short and git rev-parse HEAD — supplied checkouts remain clean; the review checkout remains at b458b850.
+
+No new problem meets the requested reporting bar.
