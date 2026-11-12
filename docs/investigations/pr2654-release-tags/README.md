@@ -149,3 +149,14 @@ The pre-slim fixes for these are on `backup/pr2654-before-slim`.
 The posted description still mentions pagination, draft/prerelease
 filtering through the API and "API ... errors". It needs updating when
 pushing.
+
+## Pushed (2026-11-12)
+
+A final panel trimmed the follow-up further. `--refs` was dropped (the
+version regex already rejects peeled refs). skitt's `awk -F/` parsing
+was kept, because the releases tooling only accepts plain semver
+versions. A normal fast-forward push (`557bb997..62be7b35`) left the
+PR with five commits: 8d321ed4, d69082dd, 557bb997, d7e31e9d (Stephen
+Kitt) and 62be7b35 "Simplify the remote tag lookup" (+7/-11: no
+temporary repository, release-note fix, valid tag for the lookup
+failure test). CI started on 62be7b35.
