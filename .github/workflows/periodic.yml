@@ -91,5 +91,5 @@ jobs:
         with:
           sarif_file: govulncheck.sarif
           category: govulncheck-${{ matrix.branch }}
-          ref: ${{ steps.checkout.outputs.ref }}
+          ref: refs/heads/${{ matrix.branch }}
           sha: ${{ steps.checkout.outputs.commit }}
