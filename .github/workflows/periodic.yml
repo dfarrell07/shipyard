@@ -74,7 +74,8 @@ jobs:
       fail-fast: false
       matrix:
         branch: [
-          'devel', 'release-0.18', 'release-0.19', 'release-0.20', 'release-0.21', 'release-0.22', 'release-0.23', 'release-0.24'
+          'devel', 'release-0.18', 'release-0.19', 'release-0.20', 'release-0.21', 'release-0.22', 'release-0.23', 'release-0.24',
+          'release-0.25'
         ]
     steps:
       - name: Check out the repository
